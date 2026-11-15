@@ -83,6 +83,10 @@ export default function ReviewStep({
             {hasQuantity(draft.type) && ` · ${formatDose(dose.amount, draft.type)}`}
           </IonNote>
         ))}
+
+        {draft.alarm && (
+          <IonNote style={{ display: "block", marginTop: 4 }}>Alarm: On (custom alarm sound)</IonNote>
+        )}
       </SummaryCard>
 
       <IonButton expand="block" onClick={onSave}>

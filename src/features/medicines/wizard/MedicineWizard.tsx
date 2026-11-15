@@ -62,6 +62,7 @@ function startDraft(initial?: Medicine): MedicineDraft {
       type: initial.type,
       repeat: initial.repeat,
       doses: initial.doses,
+      alarm: initial.alarm === true,
     };
   }
   return {
@@ -70,6 +71,7 @@ function startDraft(initial?: Medicine): MedicineDraft {
     type: "Tablet",
     repeat: { kind: "daily" },
     doses: resizeDoses([], 1, "Tablet"),
+    alarm: false,
   };
 }
 
@@ -162,7 +164,7 @@ export default function MedicineWizard({
 
       <IonContent>
         {progress && (
-          <p style={{ margin: "12px 16px 0", fontSize: 14, fontWeight: 600, color: "#374151" }}>
+          <p className="mt-progress">
             {progress} · {STEP_TITLES[step]}
           </p>
         )}
@@ -188,6 +190,8 @@ export default function MedicineWizard({
             type={draft.type}
             doses={draft.doses}
             errors={visibleErrors}
+            alarm={draft.alarm === true}
+            onAlarmChange={(alarm) => patch({ alarm })}
             onChange={(doses) => patch({ doses })}
           />
         )}

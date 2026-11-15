@@ -1,0 +1,274 @@
+import { dayLabel, formatLongDate, slotMoment, toIsoDate } from "./date";
+import { buildDaySlots } from "./daySchedule";
+import { doseLabel } from "./doseLabel";
+import {
+  createLog,
+  type DoseLog,
+  type DoseLogSnapshot,
+  type RecordedStatus,
+  type SlotRef,
+} from "./doseLog";
+import type { Medicine, MedicineType } from "./medicine";
+import { doseLogRepository } from "../storage/doseLogRepository";
+import { publish } from "../shared/events";
+
+export interface ResolvedHistoryItem {
+  id: string;
+  ref: SlotRef;
+  date: string;
+  time: string;
+  loggedAt: string;
+  medicineName: string;
+  medicineFormula: string;
+  medicineType?: MedicineType;
+  amount?: number;
+  label?: string;
+  isDeleted: boolean;
+}
+
+export function buildHistoryItems(
+  logs: DoseLog[],
+  medicines: Medicine[],
+): ResolvedHistoryItem[] {
+  const medicineMap = new Map(medicines.map((m) => [m.id, m]));
+  const takenLogs = logs.filter((log) => log.status === "taken");
+
+  const items: ResolvedHistoryItem[] = takenLogs.map((log) => {
+    const medicine = medicineMap.get(log.medicineId);
+
+    if (medicine) {
+      const doseIndex = medicine.doses.findIndex((d) => d.time === log.time);
+      const dose = doseIndex !== -1 ? medicine.doses[doseIndex] : undefined;
+
+      return {
+        id: log.id,
+        ref: { medicineId: log.medicineId, date: log.date, time: log.time },
+        date: log.date,
+        time: log.time,
+        loggedAt: log.loggedAt,
+        medicineName: medicine.name,
+        medicineFormula: medicine.formula,
+        medicineType: medicine.type,
+        amount: dose?.amount ?? log.amount,
+        label: dose ? doseLabel(dose, doseIndex + 1) : log.label,
+        isDeleted: false,
+      };
+    }
+
+    return {
+      id: log.id,
+      ref: { medicineId: log.medicineId, date: log.date, time: log.time },
+      date: log.date,
+      time: log.time,
+      loggedAt: log.loggedAt,
+      medicineName: log.medicineName || "Deleted Medicine",
+      medicineFormula: log.medicineFormula || "",
+      medicineType: log.medicineType,
+      amount: log.amount,
+      label: log.label,
+      isDeleted: true,
+    };
+  });
+
+  return items.sort((a, b) => {
+    const dateComp = b.date.localeCompare(a.date);
+    if (dateComp !== 0) return dateComp;
+    const timeComp = b.time.localeCompare(a.time);
+    if (timeComp !== 0) return timeComp;
+    return b.loggedAt.localeCompare(a.loggedAt);
+  });
+}
+
+export interface GroupedHistory {
+  date: string;
+  dateDisplay: string;
+  items: ResolvedHistoryItem[];
+}
+
+export function groupHistoryByDate(
+  items: ResolvedHistoryItem[],
+  today: string,
+): GroupedHistory[] {
+  const groupsMap = new Map<string, ResolvedHistoryItem[]>();
+
+  for (const item of items) {
+    const existing = groupsMap.get(item.date);
+    if (existing) {
+      existing.push(item);
+    } else {
+      groupsMap.set(item.date, [item]);
+    }
+  }
+
+  const groups: GroupedHistory[] = [];
+  for (const [date, groupItems] of groupsMap.entries()) {
+    const relativeLabel = dayLabel(date, today);
+    const dateDisplay =
+      relativeLabel === "Today" || relativeLabel === "Yesterday" || relativeLabel === "Tomorrow"
+        ? `${relativeLabel} · ${formatLongDate(date)}`
+        : formatLongDate(date);
+
+    groups.push({
+      date,
+      dateDisplay,
+      items: groupItems,
+    });
+  }
+
+  return groups;
+}
+
+export function exportHistoryAsPlaintext(
+  logs: DoseLog[],
+  medicines: Medicine[],
+  now: Date = new Date(),
+): string {
+  const dateSet = new Set<string>();
+  for (const log of logs) {
+    if (log.date) {
+      dateSet.add(log.date);
+    }
+  }
+
+  const today = toIsoDate(now);
+  dateSet.add(today);
+
+  const sortedDates = Array.from(dateSet).sort();
+  const dayStrings: string[] = [];
+
+  for (const date of sortedDates) {
+    const activeSlots = buildDaySlots(medicines, logs, date, now);
+    const activeKeys = new Set(activeSlots.map((s) => s.key));
+
+    const doseItems: { time: string; name: string; taken: boolean }[] = [];
+
+    for (const slot of activeSlots) {
+      doseItems.push({
+        time: slot.ref.time,
+        name: slot.medicine.name,
+        taken: slot.status === "taken",
+      });
+    }
+
+    const logsOnDate = logs.filter((l) => l.date === date);
+    for (const log of logsOnDate) {
+      if (!activeKeys.has(log.id)) {
+        doseItems.push({
+          time: log.time,
+          name: log.medicineName || "Deleted Medicine",
+          taken: log.status === "taken",
+        });
+      }
+    }
+
+    if (doseItems.length === 0) {
+      continue;
+    }
+
+    doseItems.sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name));
+
+    const yyyymmdd = date.replace(/-/g, "");
+    const formattedDoses = doseItems
+      .map((item) => `${item.time}: ${item.name}${item.taken ? "[*]" : "[]"}`)
+      .join(", ");
+
+    dayStrings.push(`${yyyymmdd}{${formattedDoses}}`);
+  }
+
+  return dayStrings.join(", ");
+}
+
+export interface ImportResult {
+  importedCount: number;
+  errors: string[];
+}
+
+export function importHistoryFromPlaintext(
+  text: string,
+  medicines: Medicine[],
+): ImportResult {
+  const result: ImportResult = {
+    importedCount: 0,
+    errors: [],
+  };
+
+  if (!text || !text.trim()) {
+    result.errors.push("Please paste plaintext history to import.");
+    return result;
+  }
+
+  const dateBlockRegex = /(\d{8})\{([^}]+)\}/g;
+  let match: RegExpExecArray | null;
+  let blocksFound = 0;
+
+  const medicineMap = new Map(
+    medicines.map((m) => [m.name.trim().toLowerCase(), m]),
+  );
+
+  while ((match = dateBlockRegex.exec(text)) !== null) {
+    blocksFound++;
+    const rawDate = match[1];
+    const content = match[2];
+
+    const year = rawDate.slice(0, 4);
+    const month = rawDate.slice(4, 6);
+    const day = rawDate.slice(6, 8);
+    const dateIso = `${year}-${month}-${day}`;
+
+    const itemRegex = /^\s*(\d{1,2}:\d{2})\s*:\s*(.*?)\s*(\[\*\]|\[\])?\s*$/;
+    const rawItems = content.split(/,(?![^[]*\])/);
+
+    for (const rawItem of rawItems) {
+      const itemMatch = itemRegex.exec(rawItem.trim());
+      if (!itemMatch) {
+        continue;
+      }
+
+      const time = itemMatch[1].padStart(5, "0");
+      const medicineName = itemMatch[2].trim();
+      const statusTag = itemMatch[3] || "[]";
+      const isTaken = statusTag === "[*]";
+      const status: RecordedStatus = isTaken ? "taken" : "missed";
+
+      if (!medicineName) {
+        continue;
+      }
+
+      const existingMedicine = medicineMap.get(medicineName.toLowerCase());
+      let medicineId: string;
+      let snapshot: DoseLogSnapshot;
+
+      if (existingMedicine) {
+        medicineId = existingMedicine.id;
+        const doseIndex = existingMedicine.doses.findIndex((d) => d.time === time);
+        const dose = doseIndex !== -1 ? existingMedicine.doses[doseIndex] : undefined;
+        snapshot = {
+          medicineName: existingMedicine.name,
+          medicineFormula: existingMedicine.formula,
+          medicineType: existingMedicine.type,
+          amount: dose?.amount,
+          label: dose ? doseLabel(dose, doseIndex + 1) : undefined,
+        };
+      } else {
+        medicineId = `imported-${medicineName.toLowerCase().replace(/[^a-z0-9]/g, "-")}`;
+        snapshot = {
+          medicineName,
+        };
+      }
+
+      const ref: SlotRef = { medicineId, date: dateIso, time };
+      const moment = slotMoment(dateIso, time);
+      const log = createLog(ref, status, moment, snapshot);
+
+      doseLogRepository.save(log);
+      publish({ type: "dose:recorded", ref, status });
+      result.importedCount++;
+    }
+  }
+
+  if (blocksFound === 0) {
+    result.errors.push("Invalid format. Expected format: YYYYMMDD{time: medicine name[*], ...}");
+  }
+
+  return result;
+}
