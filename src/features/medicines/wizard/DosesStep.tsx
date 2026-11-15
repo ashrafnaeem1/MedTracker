@@ -6,6 +6,8 @@ import {
   IonDatetime,
   IonHeader,
   IonIcon,
+  IonItem,
+  IonLabel,
   IonList,
   IonModal,
   IonNote,
@@ -13,6 +15,7 @@ import {
   IonSegmentButton,
   IonTitle,
   IonToolbar,
+  IonToggle,
 } from "@ionic/react";
 import { addOutline } from "ionicons/icons";
 import { useState } from "react";
@@ -26,6 +29,8 @@ interface DosesStepProps {
   type: MedicineType;
   doses: Dose[];
   errors: MedicineErrors;
+  alarm: boolean;
+  onAlarmChange: (alarm: boolean) => void;
   onChange: (doses: Dose[]) => void;
 }
 
@@ -36,7 +41,14 @@ function clockNow(): string {
   return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 }
 
-export default function DosesStep({ type, doses, errors, onChange }: DosesStepProps) {
+export default function DosesStep({
+  type,
+  doses,
+  errors,
+  alarm,
+  onAlarmChange,
+  onChange,
+}: DosesStepProps) {
   const [pickingIndex, setPickingIndex] = useState<number | null>(null);
   const [pickerDraft, setPickerDraft] = useState<string | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<string | null>(null);
@@ -114,6 +126,22 @@ export default function DosesStep({ type, doses, errors, onChange }: DosesStepPr
           </IonNote>
         )}
       </div>
+
+      <IonList>
+        <IonItem lines="none">
+          <IonLabel className="ion-text-wrap">
+            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Use alarm</h2>
+            <IonNote style={{ fontSize: 13, display: "block", marginTop: 2 }}>
+              Plays custom alarm sound with repeating follow-up reminders
+            </IonNote>
+          </IonLabel>
+          <IonToggle
+            checked={alarm}
+            onIonChange={(event) => onAlarmChange(event.detail.checked)}
+            aria-label="Use alarm"
+          />
+        </IonItem>
+      </IonList>
 
       <IonList>
         {doses.map((dose, index) => (

@@ -1,4 +1,5 @@
 import { slotMoment } from "./date";
+import type { MedicineType } from "./medicine";
 
 export type RecordedStatus = "taken" | "missed";
 export type SlotStatus = "upcoming" | "unknown" | RecordedStatus;
@@ -9,7 +10,15 @@ export interface SlotRef {
   time: string;
 }
 
-export interface DoseLog extends SlotRef {
+export interface DoseLogSnapshot {
+  medicineName?: string;
+  medicineFormula?: string;
+  medicineType?: MedicineType;
+  amount?: number;
+  label?: string;
+}
+
+export interface DoseLog extends SlotRef, DoseLogSnapshot {
   id: string;
   status: RecordedStatus;
   loggedAt: string;
@@ -19,7 +28,17 @@ export function slotId(ref: SlotRef): string {
   return `${ref.medicineId}|${ref.date}|${ref.time}`;
 }
 
-export function createLog(ref: SlotRef, status: RecordedStatus, now: Date): DoseLog {
+export function slotRefFromKey(key: string): SlotRef | null {
+  const [medicineId, date, time] = key.split("|");
+  return medicineId && date && time ? { medicineId, date, time } : null;
+}
+
+export function createLog(
+  ref: SlotRef,
+  status: RecordedStatus,
+  now: Date,
+  snapshot?: DoseLogSnapshot,
+): DoseLog {
   return {
     id: slotId(ref),
     medicineId: ref.medicineId,
@@ -27,6 +46,7 @@ export function createLog(ref: SlotRef, status: RecordedStatus, now: Date): Dose
     time: ref.time,
     status,
     loggedAt: now.toISOString(),
+    ...snapshot,
   };
 }
 

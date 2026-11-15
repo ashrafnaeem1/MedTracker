@@ -7,6 +7,7 @@ import { appliesOn } from "./repeat";
 export interface ReminderPlan {
   key: string;
   at: Date;
+  alarm?: boolean;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -69,7 +70,7 @@ export function futureReminders(
         if (at.getTime() <= now.getTime() || loggedKeys.has(key)) {
           continue;
         }
-        plans.push({ key, at });
+        plans.push({ key, at, alarm: medicine.alarm === true });
       }
     }
   }

@@ -22,8 +22,12 @@
 .mt-row {
   margin: 0 12px 10px;
   border-radius: 16px;
+  --background: var(--app-surface);
+  --color: var(--app-text);
+  --border-color: var(--app-border);
   --padding-top: 12px;
   --padding-bottom: 12px;
+  border: 1px solid var(--app-border);
 }
 
 .mt-name {
