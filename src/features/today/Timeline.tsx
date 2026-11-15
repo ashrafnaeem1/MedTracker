@@ -14,6 +14,7 @@ interface TimelineProps {
   onAdd: () => void;
   onRecord: (ref: SlotRef, status: RecordedStatus) => void;
   onUndo: (ref: SlotRef) => void;
+  now?: Date;
 }
 
 type TimelineSection =
@@ -91,6 +92,7 @@ export default function Timeline({
   onAdd,
   onRecord,
   onUndo,
+  now,
 }: TimelineProps) {
   if (slots.length === 0) {
     return <EmptySchedule onAdd={onAdd} />;
@@ -129,10 +131,14 @@ export default function Timeline({
                   key={slot.key}
                   slot={slot}
                   today={today}
-                  focused={slot.key === focusedKey}
+                  focused={
+                    focusedKey !== null &&
+                    (focusedKey === slot.key || focusedKey.split(",").includes(slot.key))
+                  }
                   onRecord={onRecord}
                   onUndo={onUndo}
                   onEdit={onEdit}
+                  now={now}
                 />
               ))}
             </ul>

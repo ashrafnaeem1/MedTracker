@@ -59,7 +59,9 @@ export default function SchedulePage() {
       if (date) {
         setSelected(date);
       }
-      setFocusedKey(slotKey);
+      setFocusedKey(null);
+      window.setTimeout(() => setFocusedKey(slotKey), 50);
+      playSound("step");
       navigate("/schedule");
     },
     [navigate],
@@ -71,8 +73,9 @@ export default function SchedulePage() {
     if (focusedKey === null) {
       return;
     }
+    const targetKey = focusedKey.split(",")[0];
     const scrollTimer = window.setTimeout(() => {
-      const element = document.querySelector(`[data-slot-key="${CSS.escape(focusedKey)}"]`);
+      const element = document.querySelector(`[data-slot-key="${CSS.escape(targetKey)}"]`);
       element?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 200);
     const clearTimer = window.setTimeout(() => setFocusedKey(null), FOCUS_DURATION_MS);
@@ -116,6 +119,7 @@ export default function SchedulePage() {
             requestAdd();
             navigate("/medicines");
           }}
+          now={clock.now}
         />
       </IonContent>
 

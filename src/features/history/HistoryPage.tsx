@@ -30,6 +30,7 @@ import {
 } from "ionicons/icons";
 import { useState } from "react";
 import { toIsoDate } from "../../domain/date";
+import { isDoseLate } from "../../domain/doseLog";
 import { formatDose, hasQuantity } from "../../domain/doseUnits";
 import {
   exportHistoryAsPlaintext,
@@ -41,6 +42,8 @@ import { appActions } from "../../shared/actions";
 import { PALETTE } from "../../shared/palette";
 import { playSound } from "../../shared/sound";
 import { useNow } from "../../shared/useNow";
+import { downloadNativeFile } from "../../shared/nativeAlarm";
+import { isNative } from "../../shared/nativeReminders";
 import { doseLogRepository } from "../../storage/doseLogRepository";
 import { medicineRepository } from "../../storage/medicineRepository";
 import { useHistory } from "./useHistory";
@@ -141,6 +144,7 @@ function HistoryRow({
 
         <IonNote style={{ display: "block", marginTop: 4, fontSize: 13, color: PALETTE.mutedText }}>
           Scheduled for {formatTime(item.time)} · Taken at {formatInstant(item.loggedAt)}
+          {isDoseLate(item.date, item.time, item.loggedAt) ? " (logged late)" : ""}
         </IonNote>
       </IonLabel>
 
@@ -236,7 +240,23 @@ export default function HistoryPage() {
   }
 
   function handleCopyExport() {
-    void navigator.clipboard.writeText(exportText);
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      void navigator.clipboard.writeText(exportText);
+    } else {
+      const textarea = document.createElement("textarea");
+      textarea.value = exportText;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      try {
+        document.execCommand("copy");
+      } catch (e) {
+        console.warn("execCommand copy fallback failed:", e);
+      }
+      document.body.removeChild(textarea);
+    }
     playSound("save");
     presentToast({
       message: "History plaintext copied to clipboard!",
@@ -246,17 +266,33 @@ export default function HistoryPage() {
     });
   }
 
-  function handleDownloadExport() {
+  async function handleDownloadExport() {
+    const fileName = `medtracker_history_${toIsoDate(clock.now).replace(/-/g, "")}.txt`;
+
+    if (isNative()) {
+      const ok = await downloadNativeFile(fileName, exportText, "text/plain");
+      if (ok) {
+        playSound("save");
+        presentToast({
+          message: `Saved ${fileName} to Downloads folder & Download Manager`,
+          duration: 4000,
+          position: "top",
+          cssClass: "app-toast",
+        });
+        return;
+      }
+    }
+
     const blob = new Blob([exportText], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `medtracker_history_${toIsoDate(clock.now).replace(/-/g, "")}.txt`;
+    link.download = fileName;
     link.click();
     URL.revokeObjectURL(url);
     playSound("save");
     presentToast({
-      message: "Downloaded medtracker_history.txt",
+      message: `Downloaded ${fileName}`,
       duration: 3000,
       position: "top",
       cssClass: "app-toast",

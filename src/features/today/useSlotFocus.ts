@@ -5,6 +5,9 @@ export function useSlotFocus(onRequest: (slotKey: string) => void): void {
     const fromUrl = new URLSearchParams(window.location.search).get("slot");
     if (fromUrl) {
       onRequest(fromUrl);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("slot");
+      window.history.replaceState({}, "", url.pathname + url.search);
     }
 
     if (!("serviceWorker" in navigator)) {

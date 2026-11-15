@@ -26,8 +26,30 @@ public class AlarmService extends Service {
     public static final String ACTION_MISSED = "com.ashrafnaeem1.medtracker.ACTION_MISSED";
     public static final String ACTION_SNOOZE = "com.ashrafnaeem1.medtracker.ACTION_SNOOZE";
 
+    public static boolean isAlarmRinging = false;
+    public static String currentSlotKey = null;
+    public static String currentMedicineName = null;
+    public static String currentTime = null;
+    public static String currentFormula = null;
+
     private MediaPlayer mediaPlayer;
     private Vibrator vibrator;
+
+    private void broadcastState(boolean ringing, String slotKey, String medicineName, String time, String formula) {
+        isAlarmRinging = ringing;
+        currentSlotKey = ringing ? slotKey : null;
+        currentMedicineName = ringing ? medicineName : null;
+        currentTime = ringing ? time : null;
+        currentFormula = ringing ? formula : null;
+
+        Intent stateBroadcast = new Intent("com.ashrafnaeem1.medtracker.ALARM_STATE");
+        stateBroadcast.putExtra("ringing", ringing);
+        stateBroadcast.putExtra("slotKey", slotKey);
+        stateBroadcast.putExtra("medicineName", medicineName);
+        stateBroadcast.putExtra("time", time);
+        stateBroadcast.putExtra("formula", formula);
+        sendBroadcast(stateBroadcast);
+    }
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -88,6 +110,7 @@ public class AlarmService extends Service {
             if (time == null) time = "";
             String slotKey = intent.getStringExtra("slotKey");
 
+            broadcastState(true, slotKey, medicineName, time, formula);
             startRinging();
             startForegroundNotification(medicineName, formula, time, slotKey);
         }
@@ -225,6 +248,7 @@ public class AlarmService extends Service {
     }
 
     private void stopRinging() {
+        broadcastState(false, null, null, null, null);
         if (mediaPlayer != null) {
             try {
                 if (mediaPlayer.isPlaying()) {
