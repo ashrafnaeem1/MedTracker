@@ -17,6 +17,7 @@ import MedicinesPage from "./features/medicines/MedicinesPage";
 import { useReminders } from "./shared/reminders";
 import { playSound } from "./shared/sound";
 import NativeReminderBridge from "./shared/NativeReminderBridge";
+import ActiveAlarmCard from "./shared/ActiveAlarmCard";
 
 setupIonicReact();
 
@@ -26,6 +27,7 @@ export default function App() {
     <IonApp>
       <IonReactRouter>
         <NativeReminderBridge />
+        <ActiveAlarmCard />
         <IonTabs>
           <IonRouterOutlet>
             <Route path="/schedule" element={<SchedulePage />} />

@@ -10,6 +10,7 @@ import {
 } from "./doseLog";
 import type { Medicine, MedicineType } from "./medicine";
 import { doseLogRepository } from "../storage/doseLogRepository";
+import { deletedMedicineRepository } from "../storage/deletedMedicineRepository";
 import { publish } from "../shared/events";
 
 export interface ResolvedHistoryItem {
@@ -55,15 +56,18 @@ export function buildHistoryItems(
       };
     }
 
+    const archived = deletedMedicineRepository.get(log.medicineId);
+    const fallbackName = log.medicineName || archived?.name || "Medicine";
+
     return {
       id: log.id,
       ref: { medicineId: log.medicineId, date: log.date, time: log.time },
       date: log.date,
       time: log.time,
       loggedAt: log.loggedAt,
-      medicineName: log.medicineName || "Deleted Medicine",
-      medicineFormula: log.medicineFormula || "",
-      medicineType: log.medicineType,
+      medicineName: fallbackName,
+      medicineFormula: log.medicineFormula || archived?.formula || "",
+      medicineType: log.medicineType || archived?.type,
       amount: log.amount,
       label: log.label,
       isDeleted: true,
@@ -153,9 +157,11 @@ export function exportHistoryAsPlaintext(
     const logsOnDate = logs.filter((l) => l.date === date);
     for (const log of logsOnDate) {
       if (!activeKeys.has(log.id)) {
+        const archived = deletedMedicineRepository.get(log.medicineId);
+        const name = log.medicineName || archived?.name || "Medicine";
         doseItems.push({
           time: log.time,
-          name: log.medicineName || "Deleted Medicine",
+          name,
           taken: log.status === "taken",
         });
       }

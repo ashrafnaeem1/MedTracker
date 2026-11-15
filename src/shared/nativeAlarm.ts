@@ -10,6 +10,14 @@ export interface AlarmActionEvent {
   medicineName: string;
 }
 
+export interface ActiveAlarmInfo {
+  ringing: boolean;
+  slotKey?: string;
+  medicineName?: string;
+  time?: string;
+  formula?: string;
+}
+
 export interface NativeAlarmPlugin {
   setAlarm(options: {
     requestCode: number;
@@ -18,15 +26,32 @@ export interface NativeAlarmPlugin {
     formula?: string;
     time?: string;
     slotKey?: string;
-  }): Promise<{ success: boolean }>;
+  }): Promise<{ success: boolean; exact?: boolean }>;
 
   cancelAlarm(options: { requestCode: number }): Promise<{ success: boolean }>;
 
   stopRinging(): Promise<{ success: boolean }>;
 
+  getActiveAlarm?(): Promise<ActiveAlarmInfo>;
+
+  checkExactAlarmPermission?(): Promise<{ granted: boolean }>;
+
+  requestExactAlarmPermission?(): Promise<{ success: boolean }>;
+
+  downloadFile?(options: {
+    fileName: string;
+    content: string;
+    mimeType?: string;
+  }): Promise<{ success: boolean; path?: string }>;
+
   addListener(
     eventName: "alarmAction",
     listenerFunc: (event: AlarmActionEvent) => void,
+  ): Promise<PluginListenerHandle>;
+
+  addListener(
+    eventName: "alarmState",
+    listenerFunc: (event: ActiveAlarmInfo) => void,
   ): Promise<PluginListenerHandle>;
 }
 
@@ -38,6 +63,38 @@ function hashCode(str: string): number {
     hash = ((hash << 5) + hash + str.charCodeAt(i)) | 0;
   }
   return Math.abs(hash) || 1;
+}
+
+export async function checkNativeExactAlarmPermission(): Promise<boolean> {
+  if (!isNative()) {
+    return true;
+  }
+  try {
+    if (NativeAlarm.checkExactAlarmPermission) {
+      const res = await NativeAlarm.checkExactAlarmPermission();
+      return res.granted;
+    }
+    return true;
+  } catch (e) {
+    console.warn("Failed to check exact alarm permission:", e);
+    return true;
+  }
+}
+
+export async function requestNativeExactAlarmPermission(): Promise<boolean> {
+  if (!isNative()) {
+    return true;
+  }
+  try {
+    if (NativeAlarm.requestExactAlarmPermission) {
+      await NativeAlarm.requestExactAlarmPermission();
+      return true;
+    }
+    return false;
+  } catch (e) {
+    console.warn("Failed to request exact alarm permission:", e);
+    return false;
+  }
 }
 
 export async function scheduleNativeExactAlarm(
@@ -92,25 +149,85 @@ export async function stopNativeAlarmRinging(): Promise<void> {
   }
 }
 
+export async function fetchActiveAlarmState(): Promise<ActiveAlarmInfo | null> {
+  if (!isNative()) {
+    return null;
+  }
+  try {
+    if (NativeAlarm.getActiveAlarm) {
+      return await NativeAlarm.getActiveAlarm();
+    }
+  } catch (e) {
+    console.warn("Failed to fetch active alarm state:", e);
+  }
+  return null;
+}
+
+export function startActiveAlarmListener(
+  onChange: (info: ActiveAlarmInfo) => void,
+): (() => void) | undefined {
+  if (!isNative()) {
+    return undefined;
+  }
+  let handle: PluginListenerHandle | undefined;
+  void fetchActiveAlarmState().then((info) => {
+    if (info) onChange(info);
+  });
+  void NativeAlarm.addListener("alarmState", (data) => {
+    onChange(data);
+  }).then((h) => {
+    handle = h;
+  });
+  return () => {
+    void handle?.remove();
+  };
+}
+
+export async function downloadNativeFile(
+  fileName: string,
+  content: string,
+  mimeType = "text/plain",
+): Promise<boolean> {
+  if (!isNative()) {
+    return false;
+  }
+  try {
+    if (NativeAlarm.downloadFile) {
+      await NativeAlarm.downloadFile({ fileName, content, mimeType });
+      return true;
+    }
+    return false;
+  } catch (e) {
+    console.warn("Failed native download:", e);
+    return false;
+  }
+}
+
 export function startNativeAlarmListener(navigate?: (path: string) => void): void {
   if (!isNative()) {
     return;
   }
   void NativeAlarm.addListener("alarmAction", (event) => {
     if (!event || !event.slotKey) return;
-    const ref = slotRefFromKey(event.slotKey);
-    if (!ref) return;
-
     const action = (event.action || "").toUpperCase();
+    const keys = event.slotKey.split(",");
+
+    for (const key of keys) {
+      const ref = slotRefFromKey(key);
+      if (!ref) continue;
+
+      if (action.includes("TAKE") || action.includes("TAKEN")) {
+        appActions.recordDose(ref, "taken");
+      } else if (action.includes("MISSED")) {
+        appActions.recordDose(ref, "missed");
+      }
+    }
 
     if (action.includes("TAKE") || action.includes("TAKEN")) {
-      appActions.recordDose(ref, "taken");
       requestSlotFocus(event.slotKey);
       if (navigate) {
         navigate("/schedule");
       }
-    } else if (action.includes("MISSED")) {
-      appActions.recordDose(ref, "missed");
     } else if (action.includes("SNOOZE")) {
       void snoozeDose(event.slotKey);
     }

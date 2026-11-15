@@ -4,6 +4,8 @@ import type { MedicineType } from "./medicine";
 export type RecordedStatus = "taken" | "missed";
 export type SlotStatus = "upcoming" | "unknown" | RecordedStatus;
 
+export const LATE_BUFFER_MINUTES = 15;
+
 export interface SlotRef {
   medicineId: string;
   date: string;
@@ -55,4 +57,16 @@ export function slotStatus(ref: SlotRef, log: DoseLog | undefined, now: Date): S
     return log.status;
   }
   return slotMoment(ref.date, ref.time) > now ? "upcoming" : "unknown";
+}
+
+export function isDoseLate(
+  scheduledDate: string,
+  scheduledTime: string,
+  loggedAt: string,
+  bufferMinutes: number = LATE_BUFFER_MINUTES,
+): boolean {
+  const due = slotMoment(scheduledDate, scheduledTime).getTime();
+  const bufferMs = bufferMinutes * 60 * 1000;
+  const logged = new Date(loggedAt).getTime();
+  return logged > due + bufferMs;
 }
