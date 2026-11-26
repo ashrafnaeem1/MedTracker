@@ -1,13 +1,11 @@
 import { IonButton, IonIcon } from "@ionic/react";
 import {
-  checkmarkCircleOutline,
   closeCircleOutline,
   notificationsOutline,
+  openOutline,
 } from "ionicons/icons";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { slotRefFromKey } from "../domain/doseLog";
-import { appActions } from "./actions";
 import {
   startActiveAlarmListener,
   stopNativeAlarmRinging,
@@ -33,26 +31,12 @@ export default function ActiveAlarmCard() {
     return null;
   }
 
-  function handleTake() {
+  function handleOpen() {
     if (alarmInfo?.slotKey) {
-      const keys = alarmInfo.slotKey.split(",");
-      for (const k of keys) {
-        const ref = slotRefFromKey(k);
-        if (ref) {
-          appActions.recordDose(ref, "taken");
-        }
-      }
       requestSlotFocus(alarmInfo.slotKey);
     }
     void stopNativeAlarmRinging();
     setAlarmInfo(null);
-    navigate("/schedule");
-  }
-
-  function handleView() {
-    if (alarmInfo?.slotKey) {
-      requestSlotFocus(alarmInfo.slotKey);
-    }
     navigate("/schedule");
   }
 
@@ -63,7 +47,7 @@ export default function ActiveAlarmCard() {
 
   return (
     <div
-      onClick={handleView}
+      onClick={handleOpen}
       style={{
         position: "fixed",
         bottom: 64,
@@ -119,7 +103,7 @@ export default function ActiveAlarmCard() {
               color: PALETTE.mutedText,
             }}
           >
-            {alarmInfo.time ? `Due at ${alarmInfo.time} · ` : ""}Tap to view
+            {alarmInfo.time ? `Due at ${alarmInfo.time} · ` : ""}Tap to open schedule
           </p>
         </div>
       </div>
@@ -130,12 +114,12 @@ export default function ActiveAlarmCard() {
       >
         <IonButton
           size="small"
-          color="success"
-          onClick={handleTake}
+          color="primary"
+          onClick={handleOpen}
           style={{ "--border-radius": "10px", fontWeight: 700 }}
         >
-          <IonIcon slot="start" icon={checkmarkCircleOutline} />
-          Take
+          <IonIcon slot="start" icon={openOutline} />
+          Open
         </IonButton>
         <IonButton
           size="small"

@@ -85,7 +85,7 @@ export async function setupNativeReminders(): Promise<void> {
       {
         id: ALARM_ACTION_TYPE,
         actions: [
-          { id: "taken", title: "Take" },
+          { id: "open", title: "Open" },
           { id: "snooze", title: "Snooze" },
           { id: "missed", title: "Missed" },
         ],

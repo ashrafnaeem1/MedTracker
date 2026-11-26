@@ -270,30 +270,49 @@ export default function HistoryPage() {
     const fileName = `medtracker_history_${toIsoDate(clock.now).replace(/-/g, "")}.txt`;
 
     if (isNative()) {
-      const ok = await downloadNativeFile(fileName, exportText, "text/plain");
-      if (ok) {
-        playSound("save");
-        presentToast({
-          message: `Saved ${fileName} to Downloads folder & Download Manager`,
-          duration: 4000,
-          position: "top",
-          cssClass: "app-toast",
-        });
-        return;
+      try {
+        const ok = await downloadNativeFile(fileName, exportText, "text/plain");
+        if (ok) {
+          playSound("save");
+          presentToast({
+            message: `Saved ${fileName} to Downloads folder`,
+            duration: 4000,
+            position: "top",
+            cssClass: "app-toast",
+          });
+          return;
+        }
+      } catch (e) {
+        console.warn("Native download failed, trying web blob fallback:", e);
       }
     }
 
-    const blob = new Blob([exportText], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = fileName;
-    link.click();
-    URL.revokeObjectURL(url);
-    playSound("save");
+    try {
+      const blob = new Blob([exportText], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      playSound("save");
+      presentToast({
+        message: `Downloaded ${fileName}`,
+        duration: 3000,
+        position: "top",
+        cssClass: "app-toast",
+      });
+      return;
+    } catch (e) {
+      console.warn("Blob download failed, copying to clipboard:", e);
+    }
+
+    handleCopyExport();
     presentToast({
-      message: `Downloaded ${fileName}`,
-      duration: 3000,
+      message: "File download unavailable. Plaintext history copied to clipboard!",
+      duration: 5000,
       position: "top",
       cssClass: "app-toast",
     });

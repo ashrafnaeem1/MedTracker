@@ -1,6 +1,4 @@
 import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
-import { slotRefFromKey } from "../domain/doseLog";
-import { appActions } from "./actions";
 import { isNative, snoozeDose } from "./nativeReminders";
 import { requestSlotFocus } from "./pendingEdit";
 
@@ -18,6 +16,11 @@ export interface ActiveAlarmInfo {
   formula?: string;
 }
 
+export interface LaunchSlotInfo {
+  slotKey?: string;
+  action?: string;
+}
+
 export interface NativeAlarmPlugin {
   setAlarm(options: {
     requestCode: number;
@@ -33,6 +36,8 @@ export interface NativeAlarmPlugin {
   stopRinging(): Promise<{ success: boolean }>;
 
   getActiveAlarm?(): Promise<ActiveAlarmInfo>;
+
+  getPendingLaunchSlot?(): Promise<LaunchSlotInfo>;
 
   checkExactAlarmPermission?(): Promise<{ granted: boolean }>;
 
@@ -163,6 +168,23 @@ export async function fetchActiveAlarmState(): Promise<ActiveAlarmInfo | null> {
   return null;
 }
 
+export async function checkPendingLaunchSlot(): Promise<LaunchSlotInfo | null> {
+  if (!isNative()) {
+    return null;
+  }
+  try {
+    if (NativeAlarm.getPendingLaunchSlot) {
+      const res = await NativeAlarm.getPendingLaunchSlot();
+      if (res && res.slotKey) {
+        return res;
+      }
+    }
+  } catch (e) {
+    console.warn("Failed to check pending launch slot:", e);
+  }
+  return null;
+}
+
 export function startActiveAlarmListener(
   onChange: (info: ActiveAlarmInfo) => void,
 ): (() => void) | undefined {
@@ -210,20 +232,8 @@ export function startNativeAlarmListener(navigate?: (path: string) => void): voi
   void NativeAlarm.addListener("alarmAction", (event) => {
     if (!event || !event.slotKey) return;
     const action = (event.action || "").toUpperCase();
-    const keys = event.slotKey.split(",");
 
-    for (const key of keys) {
-      const ref = slotRefFromKey(key);
-      if (!ref) continue;
-
-      if (action.includes("TAKE") || action.includes("TAKEN")) {
-        appActions.recordDose(ref, "taken");
-      } else if (action.includes("MISSED")) {
-        appActions.recordDose(ref, "missed");
-      }
-    }
-
-    if (action.includes("TAKE") || action.includes("TAKEN")) {
+    if (action.includes("OPEN") || action.includes("TAKE") || action.includes("TAKEN")) {
       requestSlotFocus(event.slotKey);
       if (navigate) {
         navigate("/schedule");

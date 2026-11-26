@@ -2,8 +2,7 @@ import type { PluginListenerHandle } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { slotRefFromKey } from "../domain/doseLog";
-import { appActions } from "./actions";
+import { checkPendingLaunchSlot } from "./nativeAlarm";
 import {
   isNative,
   setupNativeReminders,
@@ -23,6 +22,16 @@ export default function NativeReminderBridge() {
     let stopSync: (() => void) | undefined;
     let handle: PluginListenerHandle | undefined;
 
+    const checkLaunchIntent = async () => {
+      const pending = await checkPendingLaunchSlot();
+      if (pending && pending.slotKey) {
+        requestSlotFocus(pending.slotKey);
+        navigate("/schedule");
+      }
+    };
+
+    void checkLaunchIntent();
+
     void setupNativeReminders().then(() => {
       stopSync = startNativeReminders(navigate);
     });
@@ -30,16 +39,6 @@ export default function NativeReminderBridge() {
     void LocalNotifications.addListener("localNotificationActionPerformed", (action) => {
       const slotKey = action.notification.extra?.slotKey;
       if (typeof slotKey !== "string") {
-        return;
-      }
-
-      if (action.actionId === "taken" || action.actionId === "missed") {
-        const ref = slotRefFromKey(slotKey);
-        if (ref) {
-          appActions.recordDose(ref, action.actionId === "taken" ? "taken" : "missed");
-          requestSlotFocus(slotKey);
-          navigate("/schedule");
-        }
         return;
       }
 
