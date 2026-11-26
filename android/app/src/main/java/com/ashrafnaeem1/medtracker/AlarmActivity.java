@@ -163,10 +163,10 @@ public class AlarmActivity extends Activity {
         buttonLayout.setOrientation(LinearLayout.VERTICAL);
         buttonLayout.setGravity(Gravity.CENTER);
 
-        // TAKE DOSE BUTTON
-        Button btnTake = createGlassButton("TAKE DOSE", "#E616A34A", "#8086EFAC", "#FFFFFF");
-        btnTake.setOnClickListener(v -> performAction(AlarmService.ACTION_TAKEN));
-        buttonLayout.addView(btnTake);
+        // OPEN BUTTON
+        Button btnOpen = createGlassButton("OPEN", "#E616A34A", "#8086EFAC", "#FFFFFF");
+        btnOpen.setOnClickListener(v -> performAction(AlarmService.ACTION_OPEN));
+        buttonLayout.addView(btnOpen);
 
         // SNOOZE BUTTON
         Button btnSnooze = createGlassButton("SNOOZE (10m)", "#E6D97706", "#80FDE68A", "#FFFFFF");
@@ -208,19 +208,37 @@ public class AlarmActivity extends Activity {
     }
 
     private void performAction(String action) {
+        Intent immediateBroadcast = new Intent("com.ashrafnaeem1.medtracker.ALARM_ACTION");
+        immediateBroadcast.putExtra("action", action);
+        immediateBroadcast.putExtra("slotKey", slotKey);
+        immediateBroadcast.putExtra("medicineName", medicineName);
+        sendBroadcast(immediateBroadcast);
+
         Intent serviceIntent = new Intent(this, AlarmService.class);
         serviceIntent.setAction(action);
         serviceIntent.putExtra("slotKey", slotKey);
         serviceIntent.putExtra("medicineName", medicineName);
         startService(serviceIntent);
 
-        if (AlarmService.ACTION_TAKEN.equals(action)) {
+        if (AlarmService.ACTION_OPEN.equals(action) || AlarmService.ACTION_TAKEN.equals(action)) {
             Intent mainIntent = new Intent(this, MainActivity.class);
             mainIntent.putExtra("slotKey", slotKey);
-            mainIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            mainIntent.putExtra("action", "OPEN");
+            mainIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(mainIntent);
         }
 
         finish();
+        overridePendingTransition(0, 0);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (isFinishing()) {
+            Intent stopIntent = new Intent(this, AlarmService.class);
+            stopIntent.setAction(AlarmService.ACTION_STOP_ALARM);
+            startService(stopIntent);
+        }
+        super.onDestroy();
     }
 }

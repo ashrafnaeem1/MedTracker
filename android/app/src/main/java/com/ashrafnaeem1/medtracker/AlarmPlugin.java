@@ -104,6 +104,16 @@ public class AlarmPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getPendingLaunchSlot(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("slotKey", MainActivity.pendingSlotKey);
+        ret.put("action", MainActivity.pendingAction);
+        MainActivity.pendingSlotKey = null;
+        MainActivity.pendingAction = null;
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void checkExactAlarmPermission(PluginCall call) {
         JSObject ret = new JSObject();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

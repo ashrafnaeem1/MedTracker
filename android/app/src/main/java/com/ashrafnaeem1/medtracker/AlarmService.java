@@ -22,6 +22,7 @@ public class AlarmService extends Service {
     public static final String CHANNEL_ID = "medtracker_alarm_channel_v4";
     public static final String ACTION_START_ALARM = "com.ashrafnaeem1.medtracker.START_ALARM";
     public static final String ACTION_STOP_ALARM = "com.ashrafnaeem1.medtracker.STOP_ALARM";
+    public static final String ACTION_OPEN = "com.ashrafnaeem1.medtracker.ACTION_OPEN";
     public static final String ACTION_TAKEN = "com.ashrafnaeem1.medtracker.ACTION_TAKEN";
     public static final String ACTION_MISSED = "com.ashrafnaeem1.medtracker.ACTION_MISSED";
     public static final String ACTION_SNOOZE = "com.ashrafnaeem1.medtracker.ACTION_SNOOZE";
@@ -78,7 +79,7 @@ public class AlarmService extends Service {
             return START_NOT_STICKY;
         }
 
-        if (ACTION_TAKEN.equals(action) || ACTION_MISSED.equals(action) || ACTION_SNOOZE.equals(action)) {
+        if (ACTION_OPEN.equals(action) || ACTION_TAKEN.equals(action) || ACTION_MISSED.equals(action) || ACTION_SNOOZE.equals(action)) {
             String slotKey = intent.getStringExtra("slotKey");
             String medicineName = intent.getStringExtra("medicineName");
 
@@ -88,10 +89,11 @@ public class AlarmService extends Service {
             broadcast.putExtra("medicineName", medicineName);
             sendBroadcast(broadcast);
 
-            if (ACTION_TAKEN.equals(action)) {
+            if (ACTION_OPEN.equals(action) || ACTION_TAKEN.equals(action)) {
                 Intent mainIntent = new Intent(this, MainActivity.class);
                 mainIntent.putExtra("slotKey", slotKey);
-                mainIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                mainIntent.putExtra("action", "OPEN");
+                mainIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(mainIntent);
             }
 
@@ -159,13 +161,14 @@ public class AlarmService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
         );
 
-        Intent takenIntent = new Intent(this, MainActivity.class);
-        takenIntent.setAction(ACTION_TAKEN);
-        takenIntent.putExtra("slotKey", slotKey);
-        takenIntent.putExtra("medicineName", medicineName);
-        takenIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent takenPendingIntent = PendingIntent.getActivity(
-                this, 1, takenIntent, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
+        Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.setAction(ACTION_OPEN);
+        openIntent.putExtra("slotKey", slotKey);
+        openIntent.putExtra("action", "OPEN");
+        openIntent.putExtra("medicineName", medicineName);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent openPendingIntent = PendingIntent.getActivity(
+                this, 1, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
         );
 
         Intent snoozeIntent = new Intent(this, AlarmService.class);
@@ -186,7 +189,7 @@ public class AlarmService extends Service {
                 .setContentIntent(fullScreenPendingIntent)
                 .setOngoing(true)
                 .setAutoCancel(false)
-                .addAction(0, "TAKE", takenPendingIntent)
+                .addAction(0, "OPEN", openPendingIntent)
                 .addAction(0, "SNOOZE", snoozePendingIntent);
 
         startForeground(1001, builder.build());
@@ -268,6 +271,11 @@ public class AlarmService extends Service {
                 e.printStackTrace();
             }
             vibrator = null;
+        }
+
+        NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager != null) {
+            manager.cancel(1001);
         }
     }
 
