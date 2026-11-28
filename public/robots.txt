@@ -1,0 +1,11 @@
+# https://www.robotstxt.org/robotstxt.html
+User-agent: *
+Allow: /
+
+# Disallow private user routes
+Disallow: /schedule
+Disallow: /history
+Disallow: /medicines
+
+# Sitemap
+# Sitemap: https://medtracker.app/sitemap.xml
