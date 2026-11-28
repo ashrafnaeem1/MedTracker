@@ -9,16 +9,17 @@ import {
   IonItem,
   IonLabel,
   IonList,
-  IonNote,
-  IonText,
   IonListHeader,
   IonModal,
+  IonNote,
   IonPage,
+  IonSearchbar,
+  IonText,
   IonTitle,
   IonToolbar,
   useIonViewWillEnter,
 } from "@ionic/react";
-import { addOutline, medkitOutline } from "ionicons/icons";
+import { addOutline, medkitOutline, searchOutline } from "ionicons/icons";
 import { useState } from "react";
 import { doseLabel } from "../../domain/doseLabel";
 import { formatDose, hasQuantity } from "../../domain/doseUnits";
@@ -52,9 +53,20 @@ function DoseLines({ medicine }: { medicine: Medicine }) {
 
 export default function MedicinesPage() {
   const { items, refresh } = useMedicines();
+  const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Medicine | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+
+  const filteredItems = items.filter((med) => {
+    if (!query.trim()) return true;
+    const q = query.toLowerCase().trim();
+    return (
+      med.name.toLowerCase().includes(q) ||
+      med.formula.toLowerCase().includes(q) ||
+      med.type.toLowerCase().includes(q)
+    );
+  });
 
   function openAdd() {
     setEditing(null);
@@ -106,6 +118,16 @@ export default function MedicinesPage() {
         <IonToolbar>
           <IonTitle>Medicines</IonTitle>
         </IonToolbar>
+        {items.length > 0 && (
+          <IonToolbar>
+            <IonSearchbar
+              value={query}
+              onIonInput={(e) => setQuery(e.detail.value ?? "")}
+              placeholder="Search medicines, formula, or type..."
+              debounce={150}
+            />
+          </IonToolbar>
+        )}
       </IonHeader>
 
       <IonContent>
@@ -123,15 +145,29 @@ export default function MedicinesPage() {
               Add medicine
             </IonButton>
           </div>
+        ) : filteredItems.length === 0 ? (
+          <div className="mt-empty">
+            <IonIcon icon={searchOutline} aria-hidden="true" style={{ fontSize: 56 }} />
+            <h2 className="mt-name" style={{ margin: "16px 0 8px" }}>
+              No matching medicines
+            </h2>
+            <IonText color="medium">
+              <p>No medicines matched "{query}"</p>
+            </IonText>
+            <IonButton fill="outline" style={{ marginTop: 16 }} onClick={() => setQuery("")}>
+              Clear search
+            </IonButton>
+          </div>
         ) : (
           <>
             <IonListHeader>
               <IonLabel>
-                {items.length} {items.length === 1 ? "medicine" : "medicines"}
+                {filteredItems.length} {filteredItems.length === 1 ? "medicine" : "medicines"}
+                {query.trim() ? ` found for "${query}"` : ""}
               </IonLabel>
             </IonListHeader>
             <IonList lines="none">
-              {items.map((medicine) => (
+              {filteredItems.map((medicine) => (
                 <IonItem
                   key={medicine.id}
                   button

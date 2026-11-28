@@ -189,6 +189,65 @@ export interface ImportResult {
   errors: string[];
 }
 
+export function validateImportSyntax(text: string): { valid: boolean; errors: string[] } {
+  const errors: string[] = [];
+  const trimmed = text.trim();
+
+  if (!trimmed) {
+    return { valid: false, errors: ["Import refused: Empty input. Nothing to import."] };
+  }
+
+  const dateBlockRegex = /(\d{8})\{([^}]+)\}/g;
+  let match: RegExpExecArray | null;
+  let blocksFound = 0;
+
+  const itemRegex = /^\s*(\d{1,2}:\d{2})\s*:\s*(.*?)\s*(\[\*\]|\[\])?\s*$/;
+
+  while ((match = dateBlockRegex.exec(trimmed)) !== null) {
+    blocksFound++;
+    const rawDate = match[1];
+    const content = match[2];
+
+    const year = Number(rawDate.slice(0, 4));
+    const month = Number(rawDate.slice(4, 6));
+    const day = Number(rawDate.slice(6, 8));
+
+    if (month < 1 || month > 12 || day < 1 || day > 31 || year < 2000 || year > 2100) {
+      errors.push(`Import refused: Invalid date '${rawDate}' in history syntax.`);
+      continue;
+    }
+
+    const rawItems = content.split(/,(?![^[]*\])/);
+    for (const rawItem of rawItems) {
+      const itemStr = rawItem.trim();
+      if (!itemStr) continue;
+
+      const itemMatch = itemRegex.exec(itemStr);
+      if (!itemMatch) {
+        errors.push(`Import refused: Syntax error near '${itemStr}' in date block '${rawDate}'. Expected format: '11:34: Medicine Name[*]'`);
+        continue;
+      }
+
+      const timeStr = itemMatch[1];
+      const [h, m] = timeStr.split(":").map(Number);
+      if (isNaN(h) || isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+        errors.push(`Import refused: Invalid time '${timeStr}' in entry '${itemStr}'.`);
+      }
+
+      const medicineName = itemMatch[2].trim();
+      if (!medicineName) {
+        errors.push(`Import refused: Missing medicine name in entry '${itemStr}'.`);
+      }
+    }
+  }
+
+  if (blocksFound === 0) {
+    errors.push("Import refused: Invalid history syntax. Expected format: YYYYMMDD{HH:MM: Medicine Name[*], ...}");
+  }
+
+  return { valid: errors.length === 0, errors };
+}
+
 export function importHistoryFromPlaintext(
   text: string,
   medicines: Medicine[],
@@ -199,21 +258,20 @@ export function importHistoryFromPlaintext(
     errors: [],
   };
 
-  if (!text || !text.trim()) {
-    result.errors.push("Please paste plaintext history to import.");
+  const syntaxCheck = validateImportSyntax(text);
+  if (!syntaxCheck.valid) {
+    result.errors = syntaxCheck.errors;
     return result;
   }
 
   const dateBlockRegex = /(\d{8})\{([^}]+)\}/g;
   let match: RegExpExecArray | null;
-  let blocksFound = 0;
 
   const medicineMap = new Map(
     medicines.map((m) => [m.name.trim().toLowerCase(), m]),
   );
 
   while ((match = dateBlockRegex.exec(text)) !== null) {
-    blocksFound++;
     const rawDate = match[1];
     const content = match[2];
 
@@ -282,10 +340,6 @@ export function importHistoryFromPlaintext(
       publish({ type: "dose:recorded", ref, status });
       result.importedCount++;
     }
-  }
-
-  if (blocksFound === 0) {
-    result.errors.push("Invalid format. Expected format: YYYYMMDD{time: medicine name[*], ...}");
   }
 
   return result;
