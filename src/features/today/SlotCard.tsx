@@ -21,7 +21,7 @@ import {
 import { actionsFor } from "../../domain/actionPolicy";
 import { slotMoment } from "../../domain/date";
 import type { SlotView } from "../../domain/daySchedule";
-import type { RecordedStatus, SlotRef, SlotStatus } from "../../domain/doseLog";
+import { isDoseLate, type RecordedStatus, type SlotRef, type SlotStatus } from "../../domain/doseLog";
 import { defaultAmount, formatDose, hasQuantity } from "../../domain/doseUnits";
 import { formatInstant, formatTime } from "../../domain/time";
 import { useIsTouch } from "../../shared/useIsTouch";
@@ -35,6 +35,7 @@ interface SlotCardProps {
   onRecord: (ref: SlotRef, status: RecordedStatus) => void;
   onUndo: (ref: SlotRef) => void;
   focused?: boolean;
+  now?: Date;
 }
 
 interface StatusView {
@@ -54,6 +55,7 @@ const HOLD_MS = 500;
 const MOVE_TOLERANCE_PX = 8;
 const SWIPE_THRESHOLD = 0.4;
 const ACTIONS_VICINITY_PX = 24;
+const HALF_HOUR_MS = 30 * 60 * 1000;
 
 const BUTTON_BASE: CSSProperties = {
   minHeight: 44,
@@ -76,7 +78,7 @@ function describeLog(slot: SlotView): string | null {
   if (slot.log.status === "missed") {
     return `Marked missed at ${formatInstant(slot.log.loggedAt)}`;
   }
-  const late = new Date(slot.log.loggedAt) > slotMoment(slot.ref.date, slot.ref.time);
+  const late = isDoseLate(slot.ref.date, slot.ref.time, slot.log.loggedAt);
   return `Taken at ${formatInstant(slot.log.loggedAt)}${late ? " (logged late)" : ""}`;
 }
 
@@ -87,6 +89,7 @@ export default function SlotCard({
   onUndo,
   onEdit,
   focused = false,
+  now,
 }: SlotCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -111,6 +114,14 @@ export default function SlotCard({
   const showQuantity =
     hasQuantity(slot.medicine.type) && slot.dose.amount !== defaultAmount(slot.medicine.type);
   const showBottom = swipeable || showTake || expanded;
+
+  const slotTimeMs = slotMoment(slot.ref.date, slot.ref.time).getTime();
+  const isWithinHalfHour =
+    now !== undefined &&
+    slot.ref.date === today &&
+    slot.status === "unknown" &&
+    Math.abs(now.getTime() - slotTimeMs) <= HALF_HOUR_MS;
+  const showReminderPill = focused || isWithinHalfHour;
 
   function clearHold() {
     if (holdTimer.current !== null) {
@@ -226,6 +237,7 @@ export default function SlotCard({
 
       <article
         ref={cardRef}
+        className={focused ? "slot-focused" : isWithinHalfHour ? "slot-due-now" : ""}
         onPointerDown={startGesture}
         onPointerMove={moveGesture}
         onPointerUp={endGesture}
@@ -249,7 +261,6 @@ export default function SlotCard({
           border: `1px solid ${PALETTE.cardBorder[slot.status]}`,
           background: view.colors.background,
           color: PALETTE.text,
-          outline: focused ? "3px solid var(--app-text)" : "none",
           outlineOffset: 4,
           transform: `translateX(${dragX}px)`,
           transition: dragX === 0 ? "transform 200ms ease" : "none",
@@ -261,7 +272,7 @@ export default function SlotCard({
         <div
           style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}
         >
-          {focused ? (
+          {showReminderPill ? (
             <span
               style={{
                 display: "inline-flex",
@@ -269,8 +280,9 @@ export default function SlotCard({
                 gap: 6,
                 padding: "4px 10px",
                 borderRadius: 999,
-                background: "var(--app-text)",
-                color: "var(--app-surface)",
+                background: isWithinHalfHour ? "var(--app-pill-unknown-bg)" : "var(--app-text)",
+                color: isWithinHalfHour ? "var(--app-pill-unknown-text)" : "var(--app-surface)",
+                border: isWithinHalfHour ? "1px solid var(--app-pill-unknown-border)" : "none",
                 fontSize: 14,
                 fontWeight: 700,
               }}

@@ -7,6 +7,16 @@ import { appliesOn } from "./repeat";
 export interface ReminderPlan {
   key: string;
   at: Date;
+  alarm?: boolean;
+}
+
+export interface MergedReminderPlan {
+  slotKeys: string[];
+  key: string;
+  at: Date;
+  alarm: boolean;
+  medicineNames: string[];
+  formulas: string[];
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -69,10 +79,82 @@ export function futureReminders(
         if (at.getTime() <= now.getTime() || loggedKeys.has(key)) {
           continue;
         }
-        plans.push({ key, at });
+        plans.push({ key, at, alarm: medicine.alarm === true });
       }
     }
   }
 
   return plans;
+}
+
+export function groupCloseReminderPlans(
+  plans: ReminderPlan[],
+  medicines: Medicine[],
+  windowMs: number = 5 * 60 * 1000,
+): MergedReminderPlan[] {
+  if (plans.length === 0) return [];
+
+  const medicineMap = new Map(medicines.map((m) => [m.id, m]));
+  const sorted = [...plans].sort((a, b) => a.at.getTime() - b.at.getTime());
+  const merged: MergedReminderPlan[] = [];
+
+  let currentGroup: ReminderPlan[] = [];
+
+  for (const plan of sorted) {
+    if (currentGroup.length === 0) {
+      currentGroup.push(plan);
+      continue;
+    }
+
+    const firstInGroup = currentGroup[0];
+    const diff = plan.at.getTime() - firstInGroup.at.getTime();
+
+    if (diff <= windowMs) {
+      currentGroup.push(plan);
+    } else {
+      merged.push(createMergedPlan(currentGroup, medicineMap));
+      currentGroup = [plan];
+    }
+  }
+
+  if (currentGroup.length > 0) {
+    merged.push(createMergedPlan(currentGroup, medicineMap));
+  }
+
+  return merged;
+}
+
+function createMergedPlan(
+  group: ReminderPlan[],
+  medicineMap: Map<string, Medicine>,
+): MergedReminderPlan {
+  const first = group[0];
+  const slotKeys = group.map((p) => p.key);
+  const key = slotKeys.join(",");
+  const hasAlarm = group.some((p) => p.alarm === true);
+
+  const medicineNames: string[] = [];
+  const formulas: string[] = [];
+
+  for (const plan of group) {
+    const [medId] = plan.key.split("|");
+    const med = medicineMap.get(medId);
+    if (med) {
+      if (!medicineNames.includes(med.name)) {
+        medicineNames.push(med.name);
+      }
+      if (med.formula && !formulas.includes(med.formula)) {
+        formulas.push(med.formula);
+      }
+    }
+  }
+
+  return {
+    slotKeys,
+    key,
+    at: first.at,
+    alarm: hasAlarm,
+    medicineNames,
+    formulas,
+  };
 }

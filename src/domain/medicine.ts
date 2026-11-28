@@ -29,11 +29,15 @@ export interface Medicine {
   type: MedicineType;
   repeat: Repeat;
   doses: Dose[];
+  alarm?: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
-export type MedicineDraft = Pick<Medicine, "name" | "formula" | "type" | "repeat" | "doses">;
+export type MedicineDraft = Pick<
+  Medicine,
+  "name" | "formula" | "type" | "repeat" | "doses" | "alarm"
+>;
 
 export type MedicineErrors = Partial<Record<"name" | "times" | "amounts" | "days", string>>;
 
@@ -94,6 +98,7 @@ function normalise(draft: MedicineDraft): MedicineDraft {
       : { kind: "daily" };
 
   return {
+    alarm: draft.alarm ?? false,
     name: draft.name.trim(),
     formula: draft.formula.trim(),
     type: draft.type,
