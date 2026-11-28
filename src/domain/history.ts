@@ -192,6 +192,7 @@ export interface ImportResult {
 export function importHistoryFromPlaintext(
   text: string,
   medicines: Medicine[],
+  now: Date = new Date(),
 ): ImportResult {
   const result: ImportResult = {
     importedCount: 0,
@@ -234,7 +235,6 @@ export function importHistoryFromPlaintext(
       const medicineName = itemMatch[2].trim();
       const statusTag = itemMatch[3] || "[]";
       const isTaken = statusTag === "[*]";
-      const status: RecordedStatus = isTaken ? "taken" : "missed";
 
       if (!medicineName) {
         continue;
@@ -264,6 +264,18 @@ export function importHistoryFromPlaintext(
 
       const ref: SlotRef = { medicineId, date: dateIso, time };
       const moment = slotMoment(dateIso, time);
+      const isFuture = moment.getTime() > now.getTime();
+
+      if (!isTaken && isFuture) {
+        const existingLog = doseLogRepository.get(ref);
+        if (existingLog && existingLog.status === "missed") {
+          doseLogRepository.delete(ref);
+          publish({ type: "dose:recorded", ref, status: undefined as any });
+        }
+        continue;
+      }
+
+      const status: RecordedStatus = isTaken ? "taken" : "missed";
       const log = createLog(ref, status, moment, snapshot);
 
       doseLogRepository.save(log);

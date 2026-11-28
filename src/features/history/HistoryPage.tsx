@@ -24,11 +24,12 @@ import {
   cloudUploadOutline,
   copyOutline,
   downloadOutline,
+  folderOpenOutline,
   shareOutline,
   timeOutline,
   trashOutline,
 } from "ionicons/icons";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toIsoDate } from "../../domain/date";
 import { isDoseLate } from "../../domain/doseLog";
 import { formatDose, hasQuantity } from "../../domain/doseUnits";
@@ -39,13 +40,13 @@ import {
 } from "../../domain/history";
 import { formatInstant, formatTime } from "../../domain/time";
 import { appActions } from "../../shared/actions";
-import { PALETTE } from "../../shared/palette";
-import { playSound } from "../../shared/sound";
-import { useNow } from "../../shared/useNow";
 import { downloadNativeFile } from "../../shared/nativeAlarm";
 import { isNative } from "../../shared/nativeReminders";
+import { playSound } from "../../shared/sound";
+import { useNow } from "../../shared/useNow";
 import { doseLogRepository } from "../../storage/doseLogRepository";
 import { medicineRepository } from "../../storage/medicineRepository";
+import { PALETTE } from "../today/palette";
 import { useHistory } from "./useHistory";
 
 function HistoryRow({
@@ -55,46 +56,53 @@ function HistoryRow({
   item: ResolvedHistoryItem;
   onDeleteClick: (item: ResolvedHistoryItem) => void;
 }) {
-  const showQuantity =
-    item.medicineType && item.amount !== undefined && hasQuantity(item.medicineType);
-
   return (
-    <IonItem className="mt-row" lines="none" style={{ marginBottom: 8 }}>
+    <IonItem
+      style={{
+        "--background": PALETTE.surface,
+        "--border-radius": "16px",
+        marginBottom: 8,
+        border: "1px solid var(--app-border)",
+      }}
+    >
       <div
         slot="start"
         style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
           width: 40,
           height: 40,
           borderRadius: 20,
-          background: PALETTE.pill.taken.background,
-          color: PALETTE.pill.taken.text,
-          border: `1px solid ${PALETTE.pill.taken.border}`,
+          background: item.isDeleted ? "var(--app-chip-bg)" : PALETTE.taken.background,
+          color: item.isDeleted ? PALETTE.mutedText : PALETTE.taken.text,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
         }}
       >
-        <IonIcon icon={checkmarkCircleOutline} style={{ fontSize: 22 }} />
+        <IonIcon icon={item.isDeleted ? timeOutline : checkmarkCircleOutline} style={{ fontSize: 22 }} />
       </div>
 
-      <IonLabel className="ion-text-wrap" style={{ margin: "10px 0" }}>
+      <IonLabel style={{ margin: "10px 0" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <h2 className="mt-name" style={{ margin: 0, color: PALETTE.text }}>
+          <h3
+            style={{
+              margin: 0,
+              fontSize: 17,
+              fontWeight: 700,
+              color: PALETTE.text,
+            }}
+          >
             {item.medicineName}
-          </h2>
+          </h3>
           {item.isDeleted && (
             <span
               style={{
-                display: "inline-flex",
-                alignItems: "center",
+                fontSize: 12,
+                fontWeight: 600,
                 padding: "2px 8px",
                 borderRadius: 999,
-                border: "1px solid var(--app-unset-border)",
-                background: "var(--app-unset-bg)",
-                color: "var(--app-unset-text)",
-                fontSize: 12,
-                fontWeight: 700,
-                whiteSpace: "nowrap",
+                background: "var(--app-chip-bg)",
+                color: PALETTE.mutedText,
+                border: "1px solid var(--app-border)",
               }}
             >
               Deleted medicine
@@ -103,41 +111,29 @@ function HistoryRow({
         </div>
 
         {item.medicineFormula && (
-          <IonNote style={{ display: "block", marginTop: 2, color: PALETTE.mutedText }}>
+          <p style={{ margin: "2px 0 0", fontSize: 13, color: PALETTE.mutedText }}>
             {item.medicineFormula}
-          </IonNote>
+          </p>
         )}
 
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            flexWrap: "wrap",
-            marginTop: 4,
-          }}
-        >
-          {item.label && (
-            <span style={{ fontSize: 14, fontWeight: 600, color: PALETTE.mutedText }}>
-              {item.label}
-            </span>
-          )}
-          {showQuantity && item.medicineType && item.amount !== undefined && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}>
+          <span style={{ fontSize: 13, color: PALETTE.mutedText }}>{item.label}</span>
+          {item.medicineType && hasQuantity(item.medicineType) && (
             <span
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                padding: "2px 8px",
+                padding: "1px 6px",
                 borderRadius: 999,
                 border: `1px solid ${PALETTE.quantityChip.border}`,
                 background: PALETTE.quantityChip.background,
                 color: PALETTE.quantityChip.text,
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: 600,
                 whiteSpace: "nowrap",
               }}
             >
-              {formatDose(item.amount, item.medicineType)}
+              {formatDose(item.amount ?? 1, item.medicineType)}
             </span>
           )}
         </div>
@@ -151,11 +147,7 @@ function HistoryRow({
       <IonButton
         slot="end"
         fill="clear"
-        size="small"
         color={item.isDeleted ? "danger" : "medium"}
-        style={{
-          opacity: item.isDeleted ? 1 : 0.6,
-        }}
         onClick={() => onDeleteClick(item)}
         title={
           item.isDeleted
@@ -186,6 +178,7 @@ export default function HistoryPage() {
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [importText, setImportText] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useIonViewWillEnter(() => {
     clock.refresh();
@@ -324,28 +317,65 @@ export default function HistoryPage() {
     setIsImportOpen(true);
   }
 
+  function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImportError(null);
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const content = evt.target?.result as string;
+      if (!content) return;
+
+      setImportText(content);
+      const result = importHistoryFromPlaintext(content, medicineRepository.list(), clock.now);
+      if (result.errors.length > 0) {
+        setImportError(result.errors.join(" "));
+        return;
+      }
+      if (result.importedCount > 0) {
+        playSound("save");
+        presentToast({
+          message: `Successfully imported ${result.importedCount} record(s) from ${file.name}!`,
+          duration: 4000,
+          position: "top",
+          cssClass: "app-toast",
+        });
+        refresh();
+        setIsImportOpen(false);
+      } else {
+        setImportError(`No records found in ${file.name}. Expected format: YYYYMMDD{time: medicine name[*], ...}`);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  }
+
   function handlePerformImport() {
     setImportError(null);
-    const result = importHistoryFromPlaintext(
-      importText,
-      medicineRepository.list(),
-    );
+    if (!importText.trim()) {
+      setImportError("Please enter or upload plaintext history to import.");
+      return;
+    }
+
+    const result = importHistoryFromPlaintext(importText, medicineRepository.list(), clock.now);
     if (result.errors.length > 0) {
       setImportError(result.errors.join(" "));
       return;
     }
+
     if (result.importedCount > 0) {
       playSound("save");
       presentToast({
         message: `Successfully imported ${result.importedCount} history record(s)!`,
-        duration: 3000,
+        duration: 3500,
         position: "top",
         cssClass: "app-toast",
       });
       refresh();
       setIsImportOpen(false);
     } else {
-      setImportError("No records were imported. Please check your plaintext formatting.");
+      setImportError("No valid history records were found in the provided text.");
     }
   }
 
@@ -353,50 +383,36 @@ export default function HistoryPage() {
     <IonPage>
       <IonHeader>
         <IonToolbar>
-          <IonTitle>History</IonTitle>
-          <IonButton
-            slot="end"
-            fill="clear"
-            onClick={handleOpenImport}
-            title="Import plaintext history"
-          >
-            <IonIcon slot="start" icon={cloudUploadOutline} />
-            Import
+          <IonTitle>Dose History</IonTitle>
+          <IonButton slot="end" fill="clear" onClick={handleOpenExport} title="Export History">
+            <IonIcon icon={shareOutline} slot="icon-only" />
           </IonButton>
-          <IonButton
-            slot="end"
-            fill="clear"
-            onClick={handleOpenExport}
-            title="Export plaintext history"
-          >
-            <IonIcon slot="start" icon={shareOutline} />
-            Export
+          <IonButton slot="end" fill="clear" onClick={handleOpenImport} title="Import History">
+            <IonIcon icon={cloudUploadOutline} slot="icon-only" />
           </IonButton>
         </IonToolbar>
-        {totalCount > 0 && (
-          <IonToolbar style={{ padding: "0 8px" }}>
-            <IonSearchbar
-              value={query}
-              onIonInput={(e) => setQuery(e.detail.value ?? "")}
-              placeholder="Search taken doses..."
-              debounce={200}
-            />
-          </IonToolbar>
-        )}
+        <IonToolbar>
+          <IonSearchbar
+            value={query}
+            onIonInput={(e) => setQuery(e.detail.value ?? "")}
+            placeholder="Search taken doses or medicines..."
+            debounce={150}
+          />
+        </IonToolbar>
       </IonHeader>
 
-      <IonContent>
-        {totalCount > 0 && (
+      <IonContent style={{ "--padding-bottom": "80px" } as React.CSSProperties}>
+        {grouped.length > 0 && (
           <div
             style={{
               display: "flex",
-              justifyContent: "space-around",
               alignItems: "center",
-              padding: "12px 16px",
+              justifyContent: "space-around",
+              padding: 16,
               margin: "12px 16px",
               borderRadius: 16,
               background: PALETTE.surface,
-              border: `1px solid var(--app-border)`,
+              border: "1px solid var(--app-border)",
               textAlign: "center",
             }}
           >
@@ -543,7 +559,7 @@ export default function HistoryPage() {
         <IonModal isOpen={isImportOpen} onDidDismiss={() => setIsImportOpen(false)}>
           <IonHeader>
             <IonToolbar>
-              <IonTitle>Import Plaintext History</IonTitle>
+              <IonTitle>Import History</IonTitle>
               <IonButton slot="end" fill="clear" onClick={() => setIsImportOpen(false)}>
                 <IonIcon icon={closeOutline} slot="icon-only" />
               </IonButton>
@@ -551,9 +567,46 @@ export default function HistoryPage() {
           </IonHeader>
           <IonContent>
             <div style={{ padding: 16 }}>
-              <p style={{ marginTop: 0, marginBottom: 8, color: PALETTE.mutedText, fontSize: 14 }}>
-                Paste history text in format: <code>YYYYMMDD&#123;time: medicine name[*], ...&#125;</code> (<code>[*]</code> = taken, <code>[]</code> = missed)
+              <p style={{ marginTop: 0, marginBottom: 12, color: PALETTE.mutedText, fontSize: 14 }}>
+                Import history directly from an exported <code>.txt</code> file or paste history plaintext below.
               </p>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".txt,text/plain"
+                style={{ display: "none" }}
+                onChange={handleFileSelected}
+              />
+
+              <div style={{ marginBottom: 16 }}>
+                <IonButton
+                  expand="block"
+                  fill="outline"
+                  onClick={() => fileInputRef.current?.click()}
+                  style={{ minHeight: 46, fontWeight: 700 }}
+                >
+                  <IonIcon slot="start" icon={folderOpenOutline} />
+                  Select .txt File to Import
+                </IonButton>
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 12,
+                  margin: "12px 0 16px",
+                  color: PALETTE.sectionLabel,
+                  fontSize: 13,
+                  fontWeight: 700,
+                }}
+              >
+                <div style={{ flex: 1, borderTop: "1px solid var(--app-border)" }} />
+                <span>OR PASTE PLAINTEXT</span>
+                <div style={{ flex: 1, borderTop: "1px solid var(--app-border)" }} />
+              </div>
+
               {importError && (
                 <p style={{ color: "var(--ion-color-danger, #b42318)", fontWeight: 600, fontSize: 14, margin: "4px 0 8px" }}>
                   {importError}
@@ -565,7 +618,7 @@ export default function HistoryPage() {
                 placeholder="e.g. 20261114{11:34: Dolo 650[*]}"
                 style={{
                   width: "100%",
-                  height: 200,
+                  height: 180,
                   padding: 12,
                   borderRadius: 12,
                   border: "1px solid var(--app-border)",
@@ -581,7 +634,7 @@ export default function HistoryPage() {
               <div style={{ display: "flex", gap: 12, marginTop: 16 }}>
                 <IonButton expand="block" style={{ flex: 1 }} onClick={handlePerformImport}>
                   <IonIcon slot="start" icon={cloudUploadOutline} />
-                  Import
+                  Import Text
                 </IonButton>
                 <IonButton expand="block" fill="outline" style={{ flex: 1 }} onClick={() => setIsImportOpen(false)}>
                   Cancel
