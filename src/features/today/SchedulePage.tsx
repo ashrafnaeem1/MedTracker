@@ -8,10 +8,11 @@ import {
   IonTitle,
   IonToolbar,
   useIonToast,
+  useIonViewDidEnter,
   useIonViewWillEnter,
 } from "@ionic/react";
 import { todayOutline } from "ionicons/icons";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toIsoDate } from "../../domain/date";
 import type { RecordedStatus, SlotRef } from "../../domain/doseLog";
@@ -35,6 +36,7 @@ export default function SchedulePage() {
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const { slots, record, undo, refresh: refreshSlots } = useDaySlots(selected, clock.now);
   const [presentToast] = useIonToast();
+  const contentRef = useRef<HTMLIonContentElement>(null);
 
   function undoWithSound(ref: SlotRef) {
     playSound("undo");
@@ -55,12 +57,13 @@ export default function SchedulePage() {
 
   const openFromReminder = useCallback(
     (slotKey: string) => {
-      const [, date] = slotKey.split("|");
+      const firstKey = slotKey.split(",")[0];
+      const [, date] = firstKey.split("|");
       if (date) {
         setSelected(date);
       }
       setFocusedKey(null);
-      window.setTimeout(() => setFocusedKey(slotKey), 50);
+      window.setTimeout(() => setFocusedKey(slotKey), 30);
       playSound("step");
       navigate("/schedule");
     },
@@ -75,9 +78,27 @@ export default function SchedulePage() {
     }
     const targetKey = focusedKey.split(",")[0];
     const scrollTimer = window.setTimeout(() => {
-      const element = document.querySelector(`[data-slot-key="${CSS.escape(targetKey)}"]`);
-      element?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 200);
+      requestAnimationFrame(async () => {
+        const element = document.querySelector<HTMLElement>(`[data-slot-key="${CSS.escape(targetKey)}"]`);
+        const contentEl = contentRef.current || document.querySelector<HTMLIonContentElement>("ion-content");
+        if (element && contentEl) {
+          try {
+            const scrollEl = await contentEl.getScrollElement();
+            const containerRect = contentEl.getBoundingClientRect();
+            const elementRect = element.getBoundingClientRect();
+            const elementCenter = elementRect.top + elementRect.height / 2;
+            const containerCenter = containerRect.top + containerRect.height / 2;
+            const targetScrollTop = scrollEl.scrollTop + (elementCenter - containerCenter);
+            await contentEl.scrollToPoint(0, Math.max(0, targetScrollTop), 300);
+          } catch (e) {
+            element.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        } else if (element) {
+          element.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      });
+    }, 120);
+
     const clearTimer = window.setTimeout(() => setFocusedKey(null), FOCUS_DURATION_MS);
     return () => {
       window.clearTimeout(scrollTimer);
@@ -94,6 +115,13 @@ export default function SchedulePage() {
     }
   });
 
+  useIonViewDidEnter(() => {
+    const pendingSlot = takePendingSlotFocus();
+    if (pendingSlot) {
+      openFromReminder(pendingSlot);
+    }
+  });
+
   return (
     <IonPage>
       <IonHeader>
@@ -102,7 +130,7 @@ export default function SchedulePage() {
         </IonToolbar>
       </IonHeader>
 
-      <IonContent>
+      <IonContent ref={contentRef}>
         <DateStrip selected={selected} today={today} onChange={setSelected} />
         <ReminderPrompt />
         <Timeline

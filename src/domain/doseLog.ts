@@ -65,8 +65,14 @@ export function isDoseLate(
   loggedAt: string,
   bufferMinutes: number = LATE_BUFFER_MINUTES,
 ): boolean {
-  const due = slotMoment(scheduledDate, scheduledTime).getTime();
-  const bufferMs = bufferMinutes * 60 * 1000;
-  const logged = new Date(loggedAt).getTime();
-  return logged > due + bufferMs;
+  if (!loggedAt || !scheduledDate || !scheduledTime) {
+    return false;
+  }
+  const loggedDate = new Date(loggedAt);
+  const due = slotMoment(scheduledDate, scheduledTime);
+  if (isNaN(loggedDate.getTime()) || isNaN(due.getTime())) {
+    return false;
+  }
+  const bufferMs = Math.max(0, bufferMinutes) * 60 * 1000;
+  return loggedDate.getTime() > due.getTime() + bufferMs;
 }

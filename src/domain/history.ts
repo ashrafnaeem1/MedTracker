@@ -269,7 +269,7 @@ export function importHistoryFromPlaintext(
       if (!isTaken && isFuture) {
         const existingLog = doseLogRepository.get(ref);
         if (existingLog && existingLog.status === "missed") {
-          doseLogRepository.delete(ref);
+          doseLogRepository.remove(ref);
           publish({ type: "dose:recorded", ref, status: undefined as any });
         }
         continue;

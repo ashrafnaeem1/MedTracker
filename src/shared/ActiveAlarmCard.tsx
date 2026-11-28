@@ -7,6 +7,7 @@ import {
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  fetchActiveAlarmState,
   startActiveAlarmListener,
   stopNativeAlarmRinging,
   type ActiveAlarmInfo,
@@ -19,15 +20,25 @@ export default function ActiveAlarmCard() {
   const [alarmInfo, setAlarmInfo] = useState<ActiveAlarmInfo | null>(null);
 
   useEffect(() => {
+    void fetchActiveAlarmState().then((info) => {
+      if (info && (info.ringing || info.slotKey)) {
+        setAlarmInfo(info);
+      }
+    });
+
     const cleanup = startActiveAlarmListener((info) => {
-      setAlarmInfo(info.ringing ? info : null);
+      if (info && (info.ringing || info.slotKey || info.medicineName)) {
+        setAlarmInfo(info);
+      } else if (info && !info.ringing && !info.slotKey) {
+        setAlarmInfo(null);
+      }
     });
     return () => {
       cleanup?.();
     };
   }, []);
 
-  if (!alarmInfo || !alarmInfo.ringing) {
+  if (!alarmInfo || (!alarmInfo.ringing && !alarmInfo.slotKey)) {
     return null;
   }
 
@@ -126,7 +137,7 @@ export default function ActiveAlarmCard() {
           fill="clear"
           color="danger"
           onClick={handleStop}
-          title="Stop Alarm"
+          title="Dismiss Alarm"
         >
           <IonIcon slot="icon-only" icon={closeCircleOutline} />
         </IonButton>
