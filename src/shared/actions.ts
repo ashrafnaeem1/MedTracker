@@ -11,11 +11,20 @@ import { publish } from "./events";
 import { doseLogRepository } from "../storage/doseLogRepository";
 import { medicineRepository } from "../storage/medicineRepository";
 import { deletedMedicineRepository } from "../storage/deletedMedicineRepository";
+import { caretakerRepository } from "../storage/caretakerRepository";
+import {
+  removeDoseLogFromCloud,
+  syncMedicinesToCloud,
+  upsertDoseLogInCloud,
+} from "./firebaseSync";
 
 export const appActions = {
   saveMedicine(medicine: Medicine): void {
     medicineRepository.save(medicine);
     publish({ type: "medicine:saved", medicine });
+
+    const profile = caretakerRepository.getPatientProfile();
+    void syncMedicinesToCloud(profile, medicineRepository.list());
   },
 
   removeMedicine(medicineId: string): void {
@@ -46,6 +55,9 @@ export const appActions = {
     }
     medicineRepository.remove(medicineId);
     publish({ type: "medicine:removed", medicineId });
+
+    const profile = caretakerRepository.getPatientProfile();
+    void syncMedicinesToCloud(profile, medicineRepository.list());
   },
 
   recordDose(
@@ -67,12 +79,20 @@ export const appActions = {
         label: dose ? doseLabel(dose, index + 1) : undefined,
       };
     }
-    doseLogRepository.save(createLog(ref, status, now, snapshot));
+    const log = createLog(ref, status, now, snapshot);
+    doseLogRepository.save(log);
     publish({ type: "dose:recorded", ref, status });
+
+    const profile = caretakerRepository.getPatientProfile();
+    void upsertDoseLogInCloud(profile, log);
   },
 
   undoDose(ref: SlotRef): void {
-    doseLogRepository.remove(slotId(ref));
+    const id = slotId(ref);
+    doseLogRepository.remove(id);
     publish({ type: "dose:undone", ref });
+
+    const profile = caretakerRepository.getPatientProfile();
+    void removeDoseLogFromCloud(profile, id);
   },
 };

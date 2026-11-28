@@ -1,0 +1,8 @@
+# Block all .env files and variations (e.g., .env.local, .env.production)
+.env
+.env.*
+
+# Optional: Block other common Android secret files
+local.properties
+*.jks
+*.keystore

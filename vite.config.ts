@@ -12,6 +12,7 @@ export default defineConfig({
       registerType: "autoUpdate",
       injectManifest: {
         globPatterns: ["**/*.{js,css,html,png,svg}"],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
       includeAssets: ["icons/icon-192.png", "icons/icon-512.png"],
       manifest: {

@@ -34,10 +34,10 @@ import { toIsoDate } from "../../domain/date";
 import { isDoseLate } from "../../domain/doseLog";
 import { formatDose, hasQuantity } from "../../domain/doseUnits";
 import {
-  exportHistoryAsPlaintext,
-  importHistoryFromPlaintext,
-  type ResolvedHistoryItem,
-} from "../../domain/history";
+  exportHistoryAsCsv,
+  importHistoryFromCsv,
+} from "../../domain/csv";
+import { type ResolvedHistoryItem } from "../../domain/history";
 import { formatInstant, formatTime } from "../../domain/time";
 import { appActions } from "../../shared/actions";
 import { downloadNativeFile } from "../../shared/nativeAlarm";
@@ -223,12 +223,12 @@ export default function HistoryPage() {
   }
 
   function handleOpenExport() {
-    const text = exportHistoryAsPlaintext(
+    const csv = exportHistoryAsCsv(
       doseLogRepository.list(),
       medicineRepository.list(),
       clock.now,
     );
-    setExportText(text);
+    setExportText(csv);
     setIsExportOpen(true);
   }
 
@@ -252,7 +252,7 @@ export default function HistoryPage() {
     }
     playSound("save");
     presentToast({
-      message: "History plaintext copied to clipboard!",
+      message: "History CSV copied to clipboard!",
       duration: 3000,
       position: "top",
       cssClass: "app-toast",
@@ -260,11 +260,11 @@ export default function HistoryPage() {
   }
 
   async function handleDownloadExport() {
-    const fileName = `medtracker_history_${toIsoDate(clock.now).replace(/-/g, "")}.txt`;
+    const fileName = `medtracker_history_${toIsoDate(clock.now).replace(/-/g, "")}.csv`;
 
     if (isNative()) {
       try {
-        const ok = await downloadNativeFile(fileName, exportText, "text/plain");
+        const ok = await downloadNativeFile(fileName, exportText, "text/csv");
         if (ok) {
           playSound("save");
           presentToast({
@@ -281,7 +281,7 @@ export default function HistoryPage() {
     }
 
     try {
-      const blob = new Blob([exportText], { type: "text/plain;charset=utf-8" });
+      const blob = new Blob([exportText], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -304,7 +304,7 @@ export default function HistoryPage() {
 
     handleCopyExport();
     presentToast({
-      message: "File download unavailable. Plaintext history copied to clipboard!",
+      message: "File download unavailable. CSV history copied to clipboard!",
       duration: 5000,
       position: "top",
       cssClass: "app-toast",
@@ -328,7 +328,7 @@ export default function HistoryPage() {
       if (!content) return;
 
       setImportText(content);
-      const result = importHistoryFromPlaintext(content, medicineRepository.list(), clock.now);
+      const result = importHistoryFromCsv(content, medicineRepository.list(), clock.now);
       if (result.errors.length > 0) {
         setImportError(result.errors.join(" "));
         return;
@@ -344,7 +344,7 @@ export default function HistoryPage() {
         refresh();
         setIsImportOpen(false);
       } else {
-        setImportError(`No records found in ${file.name}. Expected format: YYYYMMDD{time: medicine name[*], ...}`);
+        setImportError(`No taken/missed records found in ${file.name}.`);
       }
     };
     reader.readAsText(file);
@@ -354,11 +354,11 @@ export default function HistoryPage() {
   function handlePerformImport() {
     setImportError(null);
     if (!importText.trim()) {
-      setImportError("Please enter or upload plaintext history to import.");
+      setImportError("Please enter or upload CSV history to import.");
       return;
     }
 
-    const result = importHistoryFromPlaintext(importText, medicineRepository.list(), clock.now);
+    const result = importHistoryFromCsv(importText, medicineRepository.list(), clock.now);
     if (result.errors.length > 0) {
       setImportError(result.errors.join(" "));
       return;
@@ -375,7 +375,7 @@ export default function HistoryPage() {
       refresh();
       setIsImportOpen(false);
     } else {
-      setImportError("No valid history records were found in the provided text.");
+      setImportError("No valid taken/missed history records were found in the CSV.");
     }
   }
 
@@ -522,7 +522,7 @@ export default function HistoryPage() {
           <IonContent>
             <div style={{ padding: 16 }}>
               <p style={{ marginTop: 0, marginBottom: 8, color: PALETTE.mutedText, fontSize: 14 }}>
-                Plaintext format: <code>YYYYMMDD&#123;time: medicine name[*], ...&#125;</code> (<code>[*]</code> = taken, <code>[]</code> = missed/upcoming)
+                Standard CSV format (<code>Date,Time,Medicine,Formula,Type,Amount,Label,Status,LoggedAt</code>)
               </p>
               <textarea
                 readOnly
@@ -568,13 +568,13 @@ export default function HistoryPage() {
           <IonContent>
             <div style={{ padding: 16 }}>
               <p style={{ marginTop: 0, marginBottom: 12, color: PALETTE.mutedText, fontSize: 14 }}>
-                Import history directly from an exported <code>.txt</code> file or paste history plaintext below.
+                Import history directly from an exported <code>.csv</code> file or paste CSV data below.
               </p>
 
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".txt,text/plain"
+                accept=".csv,text/csv"
                 style={{ display: "none" }}
                 onChange={handleFileSelected}
               />
@@ -587,7 +587,7 @@ export default function HistoryPage() {
                   style={{ minHeight: 46, fontWeight: 700 }}
                 >
                   <IonIcon slot="start" icon={folderOpenOutline} />
-                  Select .txt File to Import
+                  Select .csv File to Import
                 </IonButton>
               </div>
 
@@ -603,7 +603,7 @@ export default function HistoryPage() {
                 }}
               >
                 <div style={{ flex: 1, borderTop: "1px solid var(--app-border)" }} />
-                <span>OR PASTE PLAINTEXT</span>
+                <span>OR PASTE CSV</span>
                 <div style={{ flex: 1, borderTop: "1px solid var(--app-border)" }} />
               </div>
 
@@ -615,7 +615,7 @@ export default function HistoryPage() {
               <textarea
                 value={importText}
                 onChange={(e) => setImportText(e.target.value)}
-                placeholder="e.g. 20261114{11:34: Dolo 650[*]}"
+                placeholder="Date,Time,Medicine,Formula,Type,Amount,Label,Status,LoggedAt"
                 style={{
                   width: "100%",
                   height: 180,
@@ -634,7 +634,7 @@ export default function HistoryPage() {
               <div style={{ display: "flex", gap: 12, marginTop: 16 }}>
                 <IonButton expand="block" style={{ flex: 1 }} onClick={handlePerformImport}>
                   <IonIcon slot="start" icon={cloudUploadOutline} />
-                  Import Text
+                  Import CSV
                 </IonButton>
                 <IonButton expand="block" fill="outline" style={{ flex: 1 }} onClick={() => setIsImportOpen(false)}>
                   Cancel
