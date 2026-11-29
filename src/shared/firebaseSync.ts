@@ -306,6 +306,58 @@ export function subscribeToPatientCloud(
   }
 }
 
+export interface LinkedCaretakerInfo {
+  caretakerId: string;
+  caretakerName: string;
+  linkedAt: string;
+}
+
+/**
+ * Called by the caretaker side after successfully linking a patient.
+ * Writes a small record into the patient's doc so the patient can see
+ * who is monitoring them.
+ */
+export async function registerCaretakerLink(
+  patientId: string,
+  caretaker: CaretakerProfile,
+): Promise<boolean> {
+  if (!db || !patientId) return false;
+  try {
+    const ref = doc(db, "patients", patientId, "caretakers", caretaker.id);
+    await setDoc(ref, {
+      caretakerId: caretaker.id,
+      caretakerName: caretaker.name,
+      linkedAt: new Date().toISOString(),
+    });
+    return true;
+  } catch (e) {
+    console.warn("Failed to register caretaker link:", e);
+    return false;
+  }
+}
+
+/**
+ * Called on the patient side: live list of caretakers watching this patient.
+ */
+export function subscribeToMyCaretakers(
+  patientId: string,
+  onChange: (caretakers: LinkedCaretakerInfo[]) => void,
+): (() => void) | undefined {
+  if (!db || !patientId) return undefined;
+  try {
+    const colRef = collection(db, "patients", patientId, "caretakers");
+    return onSnapshot(colRef, (snap) => {
+      const list: LinkedCaretakerInfo[] = snap.docs
+        .map((d) => d.data() as LinkedCaretakerInfo)
+        .filter((c) => c?.caretakerId && c?.caretakerName);
+      onChange(list);
+    });
+  } catch (e) {
+    console.warn("Failed to subscribe to caretakers list:", e);
+    return undefined;
+  }
+}
+
 export async function pushRemoteMedicineToPatient(
   patientId: string,
   medicine: Medicine,

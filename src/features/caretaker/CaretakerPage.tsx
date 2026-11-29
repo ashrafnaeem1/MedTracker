@@ -23,6 +23,7 @@ import {
   personAddOutline,
   personCircleOutline,
   qrCodeOutline,
+  shieldCheckmarkOutline,
 } from "ionicons/icons";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -38,8 +39,11 @@ import { buildDaySlots } from "../../domain/daySchedule";
 import type { Medicine } from "../../domain/medicine";
 import {
   fetchPatientByCode,
+  registerCaretakerLink,
+  subscribeToMyCaretakers,
   subscribeToPatientCloud,
   syncPatientToCloud,
+  type LinkedCaretakerInfo,
 } from "../../shared/firebaseSync";
 import { playSound } from "../../shared/sound";
 import { useNow } from "../../shared/useNow";
@@ -81,6 +85,14 @@ export default function CaretakerPage() {
   const [nicknameInput, setNicknameInput] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
   const [isLinking, setIsLinking] = useState(false);
+  const [myCaretakers, setMyCaretakers] = useState<LinkedCaretakerInfo[]>([]);
+
+  // Subscribe to the patient-facing caretakers list for this device's own patientId
+  useEffect(() => {
+    const currentProfile = caretakerRepository.getPatientProfile();
+    const unsub = subscribeToMyCaretakers(currentProfile.id, setMyCaretakers);
+    return () => { unsub?.(); };
+  }, []);
 
   useIonViewWillEnter(() => {
     setProfile(caretakerRepository.getPatientProfile());
@@ -136,6 +148,8 @@ export default function CaretakerPage() {
       const toSave: LinkedPatient = nick ? { ...patient, nickname: nick } : patient;
       caretakerRepository.addLinkedPatient(toSave);
       setLinkedPatients(caretakerRepository.getLinkedPatients());
+      // Register the caretaker so the patient can see who is watching them
+      void registerCaretakerLink(patient.patientId, caretakerProfile);
       playSound("save");
       void presentToast({
         message: `Linked ${getPatientDisplayName(toSave)}!`,
@@ -297,6 +311,83 @@ export default function CaretakerPage() {
               </IonButton>
             </div>
           </div>
+
+          {/* My Caretakers – who is watching over this device's patient */}
+          {myCaretakers.length > 0 && (
+            <div
+              style={{
+                padding: 16,
+                borderRadius: 18,
+                background: PALETTE.surface,
+                border: "1px solid var(--app-border)",
+                marginBottom: 20,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                <IonIcon
+                  icon={shieldCheckmarkOutline}
+                  style={{ fontSize: 20, color: PALETTE.taken.text, flexShrink: 0 }}
+                />
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: PALETTE.text }}>
+                  Watching over you
+                </h3>
+              </div>
+              <p style={{ margin: "0 0 10px", fontSize: 13, color: PALETTE.mutedText }}>
+                These caretakers have linked to your account and can see your schedule.
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {myCaretakers.map((ct) => (
+                  <div
+                    key={ct.caretakerId}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 10,
+                      padding: "8px 12px",
+                      borderRadius: 12,
+                      background: "var(--app-chip-bg)",
+                      border: "1px solid var(--app-border)",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 17,
+                        background: PALETTE.taken.background,
+                        color: PALETTE.taken.text,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: 13,
+                        fontWeight: 800,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {ct.caretakerName.trim().slice(0, 2).toUpperCase()}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontSize: 15,
+                          fontWeight: 700,
+                          color: PALETTE.text,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {ct.caretakerName}
+                      </div>
+                      <div style={{ fontSize: 12, color: PALETTE.mutedText }}>
+                        Linked {new Date(ct.linkedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Patient Accounts Section */}
           <div
