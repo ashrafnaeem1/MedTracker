@@ -72,6 +72,24 @@ export default function SchedulePage() {
 
   useSlotFocus(openFromReminder);
 
+  // Listen for back button/gesture to return to Today's date if viewing another date
+  useEffect(() => {
+    function handleBackEvent(event: Event) {
+      if (selected !== today) {
+        event.preventDefault();
+        setSelected(today);
+        playSound("step");
+        const customEvt = event as CustomEvent<{ onHandled?: () => void }>;
+        customEvt.detail?.onHandled?.();
+      }
+    }
+
+    window.addEventListener("medtracker:back", handleBackEvent);
+    return () => {
+      window.removeEventListener("medtracker:back", handleBackEvent);
+    };
+  }, [selected, today]);
+
   useEffect(() => {
     if (focusedKey === null) {
       return;
