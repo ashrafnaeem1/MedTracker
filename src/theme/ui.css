@@ -69,3 +69,37 @@
   text-align: center;
   padding: 64px 24px;
 }
+
+/* Global Searchbar Placeholder Fix: Proper icon padding & text-overflow ellipsis */
+ion-searchbar {
+  --padding-start: 12px;
+  --padding-end: 12px;
+}
+
+ion-searchbar .searchbar-input-container {
+  align-items: center;
+}
+
+ion-searchbar input.searchbar-input {
+  padding-inline-start: 42px !important;
+  padding-inline-end: 38px !important;
+  text-overflow: ellipsis !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+}
+
+ion-searchbar input.searchbar-input::placeholder {
+  text-overflow: ellipsis !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+  opacity: 0.65;
+}
+
+/* Shadow DOM Part Target for Ionic Web Component Input */
+ion-searchbar::part(input) {
+  padding-inline-start: 42px !important;
+  padding-inline-end: 38px !important;
+  text-overflow: ellipsis !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+}

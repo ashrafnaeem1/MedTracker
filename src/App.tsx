@@ -9,6 +9,7 @@ import {
   setupIonicReact,
 } from "@ionic/react";
 import { IonReactRouter } from "@ionic/react-router";
+import { useState } from "react";
 import { Navigate, Route } from "react-router-dom";
 import { calendarOutline, heartOutline, medkitOutline, timeOutline } from "ionicons/icons";
 import SchedulePage from "./features/today/SchedulePage";
@@ -20,17 +21,31 @@ import { playSound } from "./shared/sound";
 import NativeReminderBridge from "./shared/NativeReminderBridge";
 import ActiveAlarmCard from "./shared/ActiveAlarmCard";
 import CloudSyncBridge from "./shared/CloudSyncBridge";
+import OnboardingModal from "./shared/OnboardingModal";
+import AdaptiveBackButtonBridge from "./shared/AdaptiveBackButtonBridge";
+import { caretakerRepository } from "./storage/caretakerRepository";
 
-setupIonicReact();
+setupIonicReact({
+  hardwareBackButton: false,
+});
 
 export default function App() {
   useReminders();
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(
+    () => !caretakerRepository.isOnboardingDone(),
+  );
+
   return (
     <IonApp>
       <IonReactRouter>
         <CloudSyncBridge />
         <NativeReminderBridge />
+        <AdaptiveBackButtonBridge />
         <ActiveAlarmCard />
+        <OnboardingModal
+          isOpen={isOnboardingOpen}
+          onComplete={() => setIsOnboardingOpen(false)}
+        />
         <IonTabs>
           <IonRouterOutlet>
             <Route path="/schedule" element={<SchedulePage />} />

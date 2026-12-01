@@ -8,6 +8,8 @@ import {
 } from "../domain/caretaker";
 
 const KEY_ROLE = "medtracker.caretaker.role.v1";
+const KEY_ROLE_CHOSEN = "medtracker.caretaker.roleChosen.v1";
+const KEY_ONBOARDING_DONE = "medtracker.caretaker.onboardingDone.v1";
 const KEY_PROFILE = "medtracker.caretaker.profile.v1";
 const KEY_CARETAKER_PROFILE = "medtracker.caretaker.selfProfile.v1";
 const KEY_LINKED = "medtracker.caretaker.linked.v1";
@@ -33,6 +35,23 @@ export const caretakerRepository = {
 
   setRole(role: UserRole): void {
     localStorage.setItem(KEY_ROLE, role);
+    this.setHasChosenRole(true);
+  },
+
+  hasChosenRole(): boolean {
+    return localStorage.getItem(KEY_ROLE_CHOSEN) === "true";
+  },
+
+  setHasChosenRole(chosen = true): void {
+    localStorage.setItem(KEY_ROLE_CHOSEN, chosen ? "true" : "false");
+  },
+
+  isOnboardingDone(): boolean {
+    return localStorage.getItem(KEY_ONBOARDING_DONE) === "true";
+  },
+
+  setOnboardingDone(done = true): void {
+    localStorage.setItem(KEY_ONBOARDING_DONE, done ? "true" : "false");
   },
 
   getPatientProfile(): PatientProfile {

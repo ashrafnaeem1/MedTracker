@@ -6,6 +6,7 @@ export type UserRole = "patient" | "caretaker";
 export interface PatientProfile {
   id: string;
   name: string;
+  birthYear?: number;
   pairingCode: string;
   createdAt: string;
 }
@@ -13,6 +14,88 @@ export interface PatientProfile {
 export interface CaretakerProfile {
   id: string;
   name: string;
+  birthYear?: number;
+}
+
+export function getDisplayAge(
+  birthYear?: number,
+  currentYear = new Date().getFullYear(),
+): number | null {
+  if (!birthYear || isNaN(birthYear) || birthYear <= 1900 || birthYear > currentYear) {
+    return null;
+  }
+  return currentYear - birthYear;
+}
+
+export function calculateBirthYearFromAgeOrYear(
+  input: string,
+  currentYear = new Date().getFullYear(),
+): number | null {
+  const num = Number(input.trim());
+  if (isNaN(num) || num <= 0) return null;
+  if (num <= 120) {
+    // Input is Age (e.g. 25 or 70) -> Store birth year
+    return currentYear - num;
+  }
+  if (num >= 1900 && num <= currentYear) {
+    // Input is Birth Year (e.g. 1961 or 1999) -> Store birth year directly
+    return num;
+  }
+  return null;
+}
+
+export interface InputInterpretation {
+  valid: boolean;
+  kind?: "age" | "year";
+  age?: number;
+  birthYear?: number;
+  label?: string;
+  error?: string;
+}
+
+export function interpretAgeOrYearInput(
+  input: string,
+  currentYear = new Date().getFullYear(),
+): InputInterpretation {
+  const trimmed = input.trim();
+  if (!trimmed) {
+    return { valid: false };
+  }
+
+  const num = Number(trimmed);
+  if (isNaN(num) || num <= 0) {
+    return {
+      valid: false,
+      error: "Enter numbers for Age (e.g. 65) or Birth Year (e.g. 1961).",
+    };
+  }
+
+  if (num <= 120) {
+    const birthYear = currentYear - num;
+    return {
+      valid: true,
+      kind: "age",
+      age: num,
+      birthYear,
+      label: `Age ${num} (Birth Year ${birthYear})`,
+    };
+  }
+
+  if (num >= 1900 && num <= currentYear) {
+    const age = currentYear - num;
+    return {
+      valid: true,
+      kind: "year",
+      age,
+      birthYear: num,
+      label: `Born in ${num} (Age ${age})`,
+    };
+  }
+
+  return {
+    valid: false,
+    error: `Enter an Age (1–120) or Birth Year (1900–${currentYear}).`,
+  };
 }
 
 export interface CloudDoseLog extends DoseLogSnapshot {
