@@ -2,9 +2,9 @@
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Web%20%7C%20PWA-brightgreen)](https://github.com/ashrafnaeem1/MedTracker)
-[![Tech Stack](https://img.shields.io/badge/Stack-Ionic%20React%20%7C%20TypeScript%20%7C%20Capacitor-blueviolet)](https://ionicframework.com/)
+[![Tech Stack](https://img.shields.io/badge/Stack-Ionic%20React%20%7C%20TypeScript%20%7C%20Capacitor%20%7C%20Firebase-blueviolet)](https://ionicframework.com/)
 
-**MedTracker** is an open-source, privacy-first, cross-platform medication tracking and reminder application built for Android and Web. It ensures you never miss a dose through exact native alarms, full-screen lockscreen reminders, and a senior-accessible user experience.
+**MedTracker** is an open-source, privacy-first, cross-platform medication tracking and reminder application built for Android and Web. It ensures you never miss a dose through exact native alarms, full-screen lockscreen reminders, senior-accessible controls, and real-time patient-caretaker live monitoring.
 
 ---
 
@@ -26,10 +26,14 @@
 
 - **📅 Daily Schedule & Timeline**: View your medicine doses chronologically with clear status indicators (**✓ Taken**, **✗ Missed**, **🔔 Due Now**). Features automatic viewport centering and pulsing card glow animations.
 - **⏰ Native Exact Alarms & Lockscreen UI**: Scheduled via Android's `AlarmManager.setAlarmClock()`. Features a full-screen lockscreen alarm UI (`AlarmActivity`), foreground ringing service (`AlarmService`), and notification shade controls.
-- **🛡️ Senior & Accessible Design**: Built with large touch targets, high-contrast typography, clear non-destructive **OPEN** actions, and a 15-minute grace period buffer before doses are flagged as late.
+- **💙 CareCircle Patient & Caretaker Live Sync**: Real-time remote monitoring for family members and caretakers powered by Firebase Cloud Firestore.
+  - **Instant QR Pairing**: Patients display a 6-digit Care Code (`CARE-XXXXXX`) or scannable QR Code.
+  - **Live Dose Activity**: Caretakers monitor live adherence feeds and dose status updates in **<100ms**.
+  - **Patient Management & Search**: Caretakers can manage multiple patient accounts, filter by patient name/nickname, add medications remotely, and export patient adherence reports.
+- **🛡️ Senior & Accessible Design**: Built with large touch targets, high-contrast typography, real-time age/birth-year input interpretation, clear non-destructive **OPEN** actions, and a 15-minute grace period buffer before doses are flagged as late.
 - **📜 Dose History & Archiving**: Complete searchable audit history of taken doses. Automatically archives names and formulas of deleted medicines so past history logs remain accurate.
 - **🔄 Synergistic Plaintext Import & Export**: Export your complete history into a human-readable format (`YYYYMMDD{time: medicine name[*], ...}`). Supports native Android `DownloadManager` saving, web downloads, and direct `.txt` file importing.
-- **🔒 100% Offline & Private**: No mandatory cloud servers, accounts, or data tracking. All medication data resides entirely on your local device.
+- **🔒 Offline First & Private**: Core medication schedule and exact alarms run 100% locally on your device without requiring mandatory cloud accounts.
 
 ---
 
@@ -38,6 +42,7 @@
 - **Framework**: [Ionic React](https://ionicframework.com/) + [React 19](https://react.dev/)
 - **Build Tool**: [Vite](https://vitejs.dev/) + [TypeScript](https://www.typescriptlang.org/)
 - **Native Bridge**: [Capacitor 7](https://capacitorjs.com/) (Android Native Java Plugin)
+- **Live Sync**: [Firebase Cloud Firestore](https://firebase.google.com/products/firestore) (Web v10 SDK)
 - **Audio & Media**: Custom Web Audio Synthesis & Native `AudioAttributes` (USAGE_ALARM)
 - **Package Manager**: [pnpm](https://pnpm.io/)
 
@@ -99,14 +104,15 @@ MedTracker/
 ├── android/                         # Capacitor Native Android Project
 │   └── app/src/main/java/.../       # AlarmActivity, AlarmService, AlarmPlugin, AlarmReceiver
 ├── src/
-│   ├── domain/                      # Core business logic (medicine, doseLog, history, reminders)
+│   ├── domain/                      # Core business logic (medicine, doseLog, history, caretaker)
 │   ├── features/
 │   │   ├── today/                   # Timeline, SchedulePage, SlotCard, DateStrip
 │   │   ├── history/                 # Dose History list, Plaintext Import/Export Modals
-│   │   └── medicines/               # Medicine Wizard, Quantity Steppers, Dose Config
-│   ├── shared/                      # Native alarm bridges, audio, events, theme tokens
-│   ├── storage/                     # Repositories (medicineRepository, doseLogRepository)
-│   └── App.tsx                      # Ionic React Navigation & Active Alarm Card
+│   │   ├── medicines/               # Medicine Wizard, Quantity Steppers, Search
+│   │   └── caretaker/               # CareCircle Dashboard, QR Scanner, Patient Detail
+│   ├── shared/                      # Native alarm bridges, Firebase sync, events, theme tokens
+│   ├── storage/                     # Repositories (medicineRepository, doseLogRepository, caretakerRepository)
+│   └── App.tsx                      # Ionic React Navigation, Onboarding & Active Alarm Card
 ├── public/                          # Static assets, sounds, icons, robots.txt
 └── README.md
 ```
