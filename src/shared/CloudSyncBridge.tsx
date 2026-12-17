@@ -20,10 +20,15 @@ export default function CloudSyncBridge() {
     );
 
     const unsubscribe = subscribeToRemoteMedicines(profile.id, (request) => {
+      const existed = medicineRepository
+        .list()
+        .some((item) => item.id === request.medicine.id);
       appActions.saveMedicine(request.medicine);
       playSound("save");
       void presentToast({
-        message: `${request.addedByCaretakerName || "Caretaker"} added ${request.medicine.name} to your schedule.`,
+        message: existed
+          ? `${request.addedByCaretakerName || "Caretaker"} updated ${request.medicine.name}.`
+          : `${request.addedByCaretakerName || "Caretaker"} added ${request.medicine.name} to your schedule.`,
         duration: 4500,
         position: "top",
         cssClass: "app-toast",

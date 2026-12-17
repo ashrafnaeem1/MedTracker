@@ -1,10 +1,23 @@
-import { IonInput, IonItem, IonList, IonNote, IonSelect, IonSelectOption } from "@ionic/react";
+import {
+  IonInput,
+  IonItem,
+  IonList,
+  IonNote,
+  IonSelect,
+  IonSelectOption,
+  IonToggle,
+} from "@ionic/react";
 import {
   MEDICINE_TYPES,
   type MedicineDraft,
   type MedicineErrors,
   type MedicineType,
 } from "../../../domain/medicine";
+import {
+  defaultInitialStock,
+  defaultLowThreshold,
+  stockUnitLabel,
+} from "../../../domain/stock";
 import { markRequired } from "../../../shared/requiredMark";
 
 interface BasicsStepProps {
@@ -15,6 +28,22 @@ interface BasicsStepProps {
 }
 
 export default function BasicsStep({ draft, errors, onChange, onTypeChange }: BasicsStepProps) {
+  const unit = stockUnitLabel(draft.type);
+  const trackingStock = draft.stock !== undefined;
+
+  function handleToggleStock(enabled: boolean) {
+    if (enabled) {
+      onChange({
+        stock: {
+          remaining: draft.stock?.remaining ?? defaultInitialStock(draft.type),
+          lowThreshold: draft.stock?.lowThreshold ?? defaultLowThreshold(draft.type),
+        },
+      });
+    } else {
+      onChange({ stock: undefined });
+    }
+  }
+
   return (
     <IonList>
       <IonItem>
@@ -59,6 +88,67 @@ export default function BasicsStep({ draft, errors, onChange, onTypeChange }: Ba
           ))}
         </IonSelect>
       </IonItem>
+
+      <IonItem>
+        <IonToggle
+          checked={trackingStock}
+          onIonChange={(event) => handleToggleStock(event.detail.checked)}
+        >
+          Track stock (optional)
+        </IonToggle>
+      </IonItem>
+
+      {trackingStock && draft.stock && (
+        <>
+          <IonItem>
+            <IonInput
+              type="number"
+              min={0}
+              step="any"
+              label={`Current stock (${unit})`}
+              labelPlacement="stacked"
+              placeholder={`e.g. ${defaultInitialStock(draft.type)}`}
+              value={String(draft.stock.remaining)}
+              onIonInput={(event) => {
+                const raw = event.detail.value ?? "";
+                const parsed = raw === "" ? 0 : Number(raw);
+                onChange({
+                  stock: {
+                    remaining: isNaN(parsed) ? 0 : parsed,
+                    lowThreshold: draft.stock?.lowThreshold ?? defaultLowThreshold(draft.type),
+                  },
+                });
+              }}
+            />
+          </IonItem>
+          <IonItem>
+            <IonInput
+              type="number"
+              min={0}
+              step="any"
+              label={`Low stock alert at (${unit})`}
+              labelPlacement="stacked"
+              placeholder={`e.g. ${defaultLowThreshold(draft.type)}`}
+              value={String(draft.stock.lowThreshold)}
+              onIonInput={(event) => {
+                const raw = event.detail.value ?? "";
+                const parsed = raw === "" ? 0 : Number(raw);
+                onChange({
+                  stock: {
+                    remaining: draft.stock?.remaining ?? 0,
+                    lowThreshold: isNaN(parsed) ? 0 : parsed,
+                  },
+                });
+              }}
+            />
+          </IonItem>
+          {errors.stock && (
+            <IonNote color="danger" className="ion-padding-start">
+              {errors.stock}
+            </IonNote>
+          )}
+        </>
+      )}
     </IonList>
   );
 }

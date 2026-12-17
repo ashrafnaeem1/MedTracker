@@ -23,6 +23,7 @@ import { slotMoment } from "../../domain/date";
 import type { SlotView } from "../../domain/daySchedule";
 import { isDoseLate, type RecordedStatus, type SlotRef, type SlotStatus } from "../../domain/doseLog";
 import { defaultAmount, formatDose, hasQuantity } from "../../domain/doseUnits";
+import { formatStock, getStockLevel } from "../../domain/stock";
 import { formatInstant, formatTime } from "../../domain/time";
 import { useIsTouch } from "../../shared/useIsTouch";
 import { PALETTE } from "./palette";
@@ -357,6 +358,51 @@ export default function SlotCard({
               {formatDose(slot.dose.amount, slot.medicine.type)}
             </span>
           )}
+          {slot.medicine.stock && (() => {
+            const level = getStockLevel(slot.medicine.stock);
+            const chipBg =
+              level === "empty"
+                ? PALETTE.missed.background
+                : level === "low"
+                  ? "rgba(245, 158, 11, 0.14)"
+                  : "var(--app-chip-bg)";
+            const chipFg =
+              level === "empty"
+                ? PALETTE.missed.text
+                : level === "low"
+                  ? "#b45309"
+                  : PALETTE.mutedText;
+            const chipBorder =
+              level === "empty"
+                ? PALETTE.missed.border
+                : level === "low"
+                  ? "rgba(245, 158, 11, 0.45)"
+                  : "var(--app-border)";
+            const text =
+              level === "empty"
+                ? "Out of stock"
+                : level === "low"
+                  ? `Low: ${formatStock(slot.medicine.stock.remaining, slot.medicine.type)}`
+                  : `${formatStock(slot.medicine.stock.remaining, slot.medicine.type)} left`;
+            return (
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  padding: "2px 8px",
+                  borderRadius: 999,
+                  border: `1px solid ${chipBorder}`,
+                  background: chipBg,
+                  color: chipFg,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {text}
+              </span>
+            );
+          })()}
         </div>
         {logLine && (
           <p style={{ margin: "4px 0 0", fontSize: 14, color: PALETTE.mutedText }}>{logLine}</p>

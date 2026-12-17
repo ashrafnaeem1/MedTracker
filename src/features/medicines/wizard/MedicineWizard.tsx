@@ -39,7 +39,7 @@ const STEP_TITLES: Record<StepId, string> = {
 };
 
 const STEP_FIELDS: Record<StepId, (keyof MedicineErrors)[]> = {
-  basics: ["name"],
+  basics: ["name", "stock"],
   repeat: [],
   days: ["days"],
   doses: ["times", "amounts"],
@@ -63,6 +63,7 @@ function startDraft(initial?: Medicine): MedicineDraft {
       repeat: initial.repeat,
       doses: initial.doses,
       alarm: initial.alarm === true,
+      stock: initial.stock,
     };
   }
   return {
@@ -72,6 +73,7 @@ function startDraft(initial?: Medicine): MedicineDraft {
     repeat: { kind: "daily" },
     doses: resizeDoses([], 1, "Tablet"),
     alarm: false,
+    stock: undefined,
   };
 }
 
