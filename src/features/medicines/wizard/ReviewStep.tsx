@@ -14,6 +14,7 @@ import { doseLabel } from "../../../domain/doseLabel";
 import { formatDose, hasQuantity } from "../../../domain/doseUnits";
 import type { MedicineDraft } from "../../../domain/medicine";
 import { describeRepeat } from "../../../domain/repeat";
+import { formatStock } from "../../../domain/stock";
 import { formatTime } from "../../../domain/time";
 import type { StepId } from "./MedicineWizard";
 
@@ -65,6 +66,12 @@ export default function ReviewStep({
       <SummaryCard title="Medicine" onEdit={() => onEdit("basics")}>
         <IonCardTitle>{draft.name || "No name"}</IonCardTitle>
         <IonNote>{draft.formula || draft.type}</IonNote>
+        {draft.stock !== undefined && (
+          <IonNote style={{ display: "block", marginTop: 4 }}>
+            Stock: {formatStock(draft.stock.remaining, draft.type)} (alert at{" "}
+            {formatStock(draft.stock.lowThreshold, draft.type)})
+          </IonNote>
+        )}
       </SummaryCard>
 
       <SummaryCard title="How often" onEdit={() => onEdit("repeat")}>

@@ -17,6 +17,7 @@ import {
   useIonViewWillEnter,
 } from "@ionic/react";
 import {
+  alertCircleOutline,
   cameraOutline,
   checkmarkCircleOutline,
   chevronForwardOutline,
@@ -45,6 +46,7 @@ import {
 import { toIsoDate } from "../../domain/date";
 import { buildDaySlots } from "../../domain/daySchedule";
 import type { Medicine } from "../../domain/medicine";
+import { formatStock, getStockLevel } from "../../domain/stock";
 import {
   fetchPatientByCode,
   registerCaretakerLink,
@@ -268,6 +270,10 @@ export default function CaretakerPage() {
   const todayIso = toIsoDate(clock.now);
   const displayAge = getDisplayAge(profile.birthYear);
 
+  const hasAnyLowStock = linkedPatients.some((p) =>
+    (p.medicines || []).some((m) => m.stock && getStockLevel(m.stock) !== "ok"),
+  );
+
   return (
     <IonPage>
       <IonHeader>
@@ -470,6 +476,32 @@ export default function CaretakerPage() {
           ) : (
             /* CARETAKER MODE: Show Monitored Patients List */
             <div>
+              {/* Instant Low-Stock Summary Banner for Caretakers */}
+              {hasAnyLowStock && (
+                <div
+                  style={{
+                    padding: "12px 16px",
+                    borderRadius: 16,
+                    background: "rgba(245, 158, 11, 0.14)",
+                    border: "1px solid rgba(245, 158, 11, 0.45)",
+                    marginBottom: 16,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12,
+                  }}
+                >
+                  <IonIcon
+                    icon={alertCircleOutline}
+                    style={{ fontSize: 24, color: "#b45309", flexShrink: 0 }}
+                  />
+                  <div style={{ fontSize: 13, color: PALETTE.text }}>
+                    <strong style={{ color: "#b45309" }}>Low Stock Alert:</strong> One or more
+                    monitored patients need medication refills soon. Tap patient card to view or send
+                    refill.
+                  </div>
+                </div>
+              )}
+
               <div
                 style={{
                   display: "flex",
@@ -553,6 +585,9 @@ export default function CaretakerPage() {
                   const dueCount = slots.filter(
                     (s) => s.status === "upcoming" || s.status === "unknown",
                   ).length;
+                  const lowStockMeds = (patient.medicines || []).filter(
+                    (m) => m.stock && getStockLevel(m.stock) !== "ok",
+                  );
 
                   return (
                     <div
@@ -570,8 +605,14 @@ export default function CaretakerPage() {
                         padding: 16,
                         borderRadius: 18,
                         background: PALETTE.surface,
-                        border: "1px solid var(--app-border)",
-                        boxShadow: "0 4px 14px rgba(0,0,0,0.05)",
+                        border:
+                          lowStockMeds.length > 0
+                            ? "1.5px solid rgba(245, 158, 11, 0.5)"
+                            : "1px solid var(--app-border)",
+                        boxShadow:
+                          lowStockMeds.length > 0
+                            ? "0 4px 16px rgba(245, 158, 11, 0.15)"
+                            : "0 4px 14px rgba(0,0,0,0.05)",
                         marginBottom: 14,
                         cursor: "pointer",
                       }}
@@ -679,6 +720,35 @@ export default function CaretakerPage() {
                             {missedCount} Missed
                           </span>
                         )}
+                        {lowStockMeds.map((m) => {
+                          const level = m.stock ? getStockLevel(m.stock) : "ok";
+                          const labelText =
+                            level === "empty"
+                              ? `🚨 Out of stock: ${m.name}`
+                              : `⚠️ Low: ${m.name} (${formatStock(m.stock!.remaining, m.type)})`;
+                          return (
+                            <span
+                              key={m.id}
+                              style={{
+                                fontSize: 12,
+                                fontWeight: 700,
+                                padding: "4px 10px",
+                                borderRadius: 999,
+                                background:
+                                  level === "empty"
+                                    ? PALETTE.missed.background
+                                    : "rgba(245, 158, 11, 0.16)",
+                                color: level === "empty" ? PALETTE.missed.text : "#b45309",
+                                border:
+                                  level === "empty"
+                                    ? `1px solid ${PALETTE.missed.border}`
+                                    : "1px solid rgba(245, 158, 11, 0.45)",
+                              }}
+                            >
+                              {labelText}
+                            </span>
+                          );
+                        })}
                       </div>
                     </div>
                   );

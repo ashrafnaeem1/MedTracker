@@ -17,6 +17,7 @@ import {
 } from "@ionic/react";
 import {
   addOutline,
+  alertCircleOutline,
   checkmarkCircleOutline,
   closeCircleOutline,
   closeOutline,
@@ -37,8 +38,15 @@ import { toIsoDate } from "../../domain/date";
 import { buildDaySlots } from "../../domain/daySchedule";
 import { doseLabel } from "../../domain/doseLabel";
 import { formatDose, hasQuantity } from "../../domain/doseUnits";
-import { createMedicine, type MedicineDraft } from "../../domain/medicine";
+import { createMedicine, type Medicine, type MedicineDraft } from "../../domain/medicine";
 import { describeRepeat } from "../../domain/repeat";
+import {
+  adjustMedicineStock,
+  estimatedDaysRemaining,
+  formatStock,
+  getStockLevel,
+  stockUnitLabel,
+} from "../../domain/stock";
 import { formatInstant, formatTime } from "../../domain/time";
 import { pushRemoteMedicineToPatient } from "../../shared/firebaseSync";
 import { downloadNativeFile } from "../../shared/nativeAlarm";
@@ -72,6 +80,7 @@ export default function PatientDetailModal({
   const [isAddMedOpen, setIsAddMedOpen] = useState(false);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [isUnlinkOpen, setIsUnlinkOpen] = useState(false);
+  const [refillingMed, setRefillingMed] = useState<Medicine | null>(null);
 
   const logs = useMemo(() => (patient ? linkedPatientDoseLogs(patient) : []), [patient]);
   const todayIso = toIsoDate(clock.now);
@@ -89,6 +98,11 @@ export default function PatientDetailModal({
         b.loggedAt.localeCompare(a.loggedAt),
     );
   }, [logs]);
+
+  const lowStockMeds = useMemo(
+    () => (patient?.medicines || []).filter((m) => m.stock && getStockLevel(m.stock) !== "ok"),
+    [patient],
+  );
 
   if (!patient) {
     return <IonModal isOpen={false} onDidDismiss={onDismiss} />;
@@ -241,6 +255,27 @@ export default function PatientDetailModal({
             )}
           </div>
 
+          {lowStockMeds.length > 0 && (
+            <div
+              style={{
+                padding: "12px 14px",
+                borderRadius: 14,
+                background: "rgba(245, 158, 11, 0.14)",
+                border: "1px solid rgba(245, 158, 11, 0.45)",
+                marginBottom: 16,
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+              }}
+            >
+              <IonIcon icon={alertCircleOutline} style={{ fontSize: 22, color: "#b45309", flexShrink: 0 }} />
+              <div style={{ fontSize: 13, color: PALETTE.text, flex: 1 }}>
+                <strong>{displayName}</strong> has {lowStockMeds.length} medicine(s) running low or out of stock:{" "}
+                {lowStockMeds.map((m) => m.name).join(", ")}. Tap <strong>+ Refill</strong> to send stock.
+              </div>
+            </div>
+          )}
+
           {activeTab === "today" && (
             <>
               {todaySlots.length === 0 ? (
@@ -319,6 +354,28 @@ export default function PatientDetailModal({
                               ` · ${formatDose(slot.dose.amount, slot.medicine.type)}`}
                             {slot.label ? ` · ${slot.label}` : ""}
                           </p>
+                          {slot.medicine.stock && (() => {
+                            const level = getStockLevel(slot.medicine.stock);
+                            return (
+                              <p
+                                style={{
+                                  margin: "3px 0 0",
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  color:
+                                    level === "empty"
+                                      ? PALETTE.missed.text
+                                      : level === "low"
+                                        ? "#b45309"
+                                        : PALETTE.mutedText,
+                                }}
+                              >
+                                {level === "empty"
+                                  ? "Out of stock"
+                                  : `Stock: ${formatStock(slot.medicine.stock.remaining, slot.medicine.type)} left`}
+                              </p>
+                            );
+                          })()}
                         </IonLabel>
                         <span
                           slot="end"
@@ -386,6 +443,55 @@ export default function PatientDetailModal({
                             {hasQuantity(med.type) && ` · ${formatDose(dose.amount, med.type)}`}
                           </IonNote>
                         ))}
+                        {med.stock && (() => {
+                          const level = getStockLevel(med.stock);
+                          const daysLeft = estimatedDaysRemaining(med);
+                          return (
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 8,
+                                marginTop: 6,
+                                flexWrap: "wrap",
+                              }}
+                            >
+                              <span
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: 700,
+                                  padding: "2px 8px",
+                                  borderRadius: 999,
+                                  background:
+                                    level === "empty"
+                                      ? PALETTE.missed.background
+                                      : level === "low"
+                                        ? "rgba(245, 158, 11, 0.16)"
+                                        : PALETTE.taken.background,
+                                  color:
+                                    level === "empty"
+                                      ? PALETTE.missed.text
+                                      : level === "low"
+                                        ? "#b45309"
+                                        : PALETTE.taken.text,
+                                }}
+                              >
+                                {level === "empty"
+                                  ? "Out of stock"
+                                  : `Stock: ${formatStock(med.stock.remaining, med.type)}`}
+                                {daysLeft !== null && level !== "empty" ? ` (~${daysLeft}d)` : ""}
+                              </span>
+                              <IonButton
+                                size="small"
+                                fill="outline"
+                                onClick={() => setRefillingMed(med)}
+                                style={{ height: 26, fontSize: 12, margin: 0 }}
+                              >
+                                + Refill
+                              </IonButton>
+                            </div>
+                          );
+                        })()}
                       </IonLabel>
                     </IonItem>
                   ))}
@@ -507,6 +613,61 @@ export default function PatientDetailModal({
             handler: () => {
               onUnlink(patient.patientId);
               onDismiss();
+            },
+          },
+        ]}
+      />
+
+      <IonAlert
+        isOpen={refillingMed !== null}
+        onDidDismiss={() => setRefillingMed(null)}
+        header={refillingMed ? `Refill ${refillingMed.name}` : "Refill Stock"}
+        message={
+          refillingMed?.stock
+            ? `Current stock: ${formatStock(refillingMed.stock.remaining, refillingMed.type)}. Enter amount to add remotely:`
+            : undefined
+        }
+        inputs={[
+          {
+            name: "amount",
+            type: "number",
+            min: 1,
+            placeholder: refillingMed
+              ? `Amount in ${stockUnitLabel(refillingMed.type)}`
+              : "Amount",
+          },
+        ]}
+        buttons={[
+          { text: "Cancel", role: "cancel" },
+          {
+            text: "Send Refill",
+            handler: (data: { amount?: string }) => {
+              const add = Number(data?.amount);
+              if (refillingMed && !isNaN(add) && add > 0) {
+                const updated = adjustMedicineStock(refillingMed, add, clock.now);
+                const caretaker = caretakerRepository.getCaretakerProfile();
+                void pushRemoteMedicineToPatient(patient.patientId, updated, caretaker).then(
+                  (ok) => {
+                    if (ok) {
+                      onRemoteMedicineSent(patient.patientId, updated);
+                      playSound("save");
+                      void presentToast({
+                        message: `Sent refill for ${updated.name} to ${displayName}!`,
+                        duration: 3000,
+                        position: "top",
+                        cssClass: "app-toast",
+                      });
+                    } else {
+                      void presentToast({
+                        message: "Cloud sync is offline. Could not send refill.",
+                        duration: 3000,
+                        position: "top",
+                        cssClass: "app-toast",
+                      });
+                    }
+                  },
+                );
+              }
             },
           },
         ]}
