@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Web%20%7C%20PWA-brightgreen)](https://github.com/ashrafnaeem1/MedTracker)
 [![Tech Stack](https://img.shields.io/badge/Stack-Ionic%20React%20%7C%20TypeScript%20%7C%20Capacitor%20%7C%20Firebase-blueviolet)](https://ionicframework.com/)
 
-**MedTracker** is an open-source, privacy-first, cross-platform medication tracking and reminder application built for Android and Web. It ensures you never miss a dose through exact native alarms, full-screen lockscreen reminders, senior-accessible controls, and real-time patient-caretaker live monitoring.
+**MedTracker** is an open-source, privacy-first, cross-platform medication tracking and reminder application built for Android and Web. It ensures you never miss a dose through exact native alarms, full-screen lockscreen reminders, senior-accessible controls, stock tracking, and real-time patient-caretaker live monitoring.
 
 ---
 
@@ -25,16 +25,25 @@
 
 ## ✨ Features
 
-- **📅 Daily Schedule & Timeline**: View your medicine doses chronologically with clear status indicators (**✓ Taken**, **✗ Missed**, **🔔 Due Now**). Features automatic viewport centering and pulsing card glow animations.
+- **📅 Daily Schedule & Timeline**: View your medicine doses chronologically with clear status indicators (**✓ Taken**, **✗ Missed**, **🔔 Due Now**). Features automatic viewport centering and pulsing card glow animations during an active $\pm 30$-minute window.
 - **⏰ Native Exact Alarms & Lockscreen UI**: Scheduled via Android's `AlarmManager.setAlarmClock()`. Features a full-screen lockscreen alarm UI (`AlarmActivity`), foreground ringing service (`AlarmService`), and notification shade controls.
 - **💙 CareCircle Patient & Caretaker Live Sync**: Real-time remote monitoring for family members and caretakers powered by Firebase Cloud Firestore.
-  - **Instant QR Pairing**: Patients display a 6-digit Care Code (`CARE-XXXXXX`) or scannable QR Code.
+  - **Instant QR & Care Code Pairing**: Patients display a 6-digit Care Code (`CARE-XXXXXX`) or scannable 21x21 matrix SVG QR Code.
   - **Live Dose Activity**: Caretakers monitor live adherence feeds and dose status updates in **<100ms**.
-  - **Patient Management & Search**: Caretakers can manage multiple patient accounts, filter by patient name/nickname, add medications remotely, and export patient adherence reports.
-- **🛡️ Senior & Accessible Design**: Built with large touch targets, high-contrast typography, real-time age/birth-year input interpretation, clear non-destructive **OPEN** actions, and a 15-minute grace period buffer before doses are flagged as late.
+  - **Patient Management & Search**: Caretakers can manage multiple patient accounts, filter accounts by patient name/nickname, send remote refills, and export patient adherence reports.
+  - **First-Time Role Chooser**: Choose between **Patient Mode** or **Caretaker Mode** with an easy toggle.
+- **📦 Stock Tracking & Low-Stock Alerts**:
+  - **Automatic Stock Decrement**: Marking a dose as taken automatically decrements available pill/unit counts; undoing a dose restores stock.
+  - **Low Stock Warnings & Refills**: Displays remaining days estimation (`~12d left`) and flags low or out-of-stock items (`⚠️ Low Stock`) on both patient and caretaker dashboards.
+  - **One-Tap Refills**: Patients and caretakers can tap **`+ Refill`** next to any low-stock item to add new stock instantly.
+- **🛡️ Senior & Accessible Design**:
+  - **First-Time Onboarding**: Prompts for Name and Age or Birth Year.
+  - **Real-Time Input Interpreter**: Accepts age (e.g. `65`) or birth year (e.g. `1961`), stores **only birth year**, and displays dynamic age across profiles (`Ashraf · Age 65`) with live input interpretation badges (`App sees: Age 65 (Birth Year 1961)`).
+  - **Large Touch Targets**: Built with $48\text{dp}+$ height controls, high-contrast typography, clear non-destructive **OPEN** actions, global searchbar ellipsis fixes, and a 15-minute grace period buffer before doses are flagged as late.
+- **📱 Adaptive Stack Escape Gesture Protocol**: Physical/gesture back button serves as a pure escape key for child overlays (Modals, ActionSheets, Alerts, Scanners), returning to Today's date on Schedule with zero tab jumping or route history popping.
 - **📜 Dose History & Archiving**: Complete searchable audit history of taken doses. Automatically archives names and formulas of deleted medicines so past history logs remain accurate.
-- **🔄 Synergistic Plaintext Import & Export**: Export your complete history into a human-readable format (`YYYYMMDD{time: medicine name[*], ...}`). Supports native Android `DownloadManager` saving, web downloads, and direct `.txt` file importing.
-- **🔒 Offline First & Private**: Core medication schedule and exact alarms run 100% locally on your device without requiring mandatory cloud accounts.
+- **🔄 Synergistic Plaintext Import & Export**: Export your complete history into a human-readable format (`YYYYMMDD{time: medicine name[*], ...}`). Supports native Android `DownloadManager` saving, web downloads, direct `.txt` file importing, and a **strict pre-validation syntax checker** that refuses corrupted files before touching the database.
+- **🔒 Offline First, Private & Localhost Compatible**: Core medication schedule and exact alarms run 100% locally on your device without requiring mandatory cloud accounts. Includes safe UUID generator fallbacks for non-secure HTTP PWA / localhost IP environments.
 
 ---
 
@@ -105,13 +114,13 @@ MedTracker/
 ├── android/                         # Capacitor Native Android Project
 │   └── app/src/main/java/.../       # AlarmActivity, AlarmService, AlarmPlugin, AlarmReceiver
 ├── src/
-│   ├── domain/                      # Core business logic (medicine, doseLog, history, caretaker)
+│   ├── domain/                      # Core business logic (medicine, doseLog, history, caretaker, stock)
 │   ├── features/
 │   │   ├── today/                   # Timeline, SchedulePage, SlotCard, DateStrip
 │   │   ├── history/                 # Dose History list, Plaintext Import/Export Modals
 │   │   ├── medicines/               # Medicine Wizard, Quantity Steppers, Search
 │   │   └── caretaker/               # CareCircle Dashboard, QR Scanner, Patient Detail
-│   ├── shared/                      # Native alarm bridges, Firebase sync, events, theme tokens
+│   ├── shared/                      # Native alarm bridges, Firebase sync, onboarding, events, theme tokens
 │   ├── storage/                     # Repositories (medicineRepository, doseLogRepository, caretakerRepository)
 │   └── App.tsx                      # Ionic React Navigation, Onboarding & Active Alarm Card
 ├── public/                          # Static assets, sounds, icons, robots.txt
