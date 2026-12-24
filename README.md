@@ -143,7 +143,7 @@ MedTracker uses a compact, human-readable plaintext format for history backup & 
 
 ## 📄 License
 
-Copyright 2026 MedTracker Contributors.
+Copyright 2026 Ashraf Naeem.
 
 Licensed under the **Apache License, Version 2.0** (the "License"); you may not use this file except in compliance with the License. You may obtain a copy of the License at:
 
