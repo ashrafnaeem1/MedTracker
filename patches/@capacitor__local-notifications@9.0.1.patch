@@ -1,0 +1,15 @@
+diff --git a/android/build.gradle b/android/build.gradle
+index 3d1cbea1d4d4d693cdf5f347735720c8d5f35da5..281557d5d493c46f78cbf2a709408da4f3f07949 100644
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -57,10 +57,6 @@ android {
+     }
+ }
+ 
+-kotlin {
+-    jvmToolchain(21)
+-}
+-
+ repositories {
+     google()
+     mavenCentral()

@@ -1,6 +1,7 @@
 # 💊 MedTracker
 
-[![Version](https://img.shields.io/badge/Version-v0.0.1-orange.svg)](package.json)
+[![Version](https://img.shields.io/badge/Version-v0.2.0-orange.svg)](package.json)
+[![Codename](https://img.shields.io/badge/Codename-Rocket-blue.svg)](DOCUMENTATION.md)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Web%20%7C%20PWA-brightgreen)](https://github.com/ashrafnaeem1/MedTracker)
 [![Tech Stack](https://img.shields.io/badge/Stack-Ionic%20React%20%7C%20TypeScript%20%7C%20Capacitor%20%7C%20Firebase-blueviolet)](https://ionicframework.com/)

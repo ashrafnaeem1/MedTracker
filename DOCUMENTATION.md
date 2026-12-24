@@ -1,6 +1,6 @@
 # 📖 MedTracker: Comprehensive Technical & UI/UX Documentation
 
-**Version**: `v0.0.1` (Codename: Launchpad)  
+**Version**: `v0.2.0` (Codename: Rocket)  
 **License**: Apache License, Version 2.0  
 **Stack**: Ionic React (`@ionic/react` v9), React 19, TypeScript v6, Vite v8, Capacitor 7, Firebase Cloud Firestore  
 
@@ -163,7 +163,7 @@ service cloud.firestore {
 
 ## 7. Current Scope vs. Future Roadmap
 
-### 🎯 Current Scope (`v0.0.1 Launchpad`):
+### 🎯 Current Scope (`v0.2.0 Rocket`):
 - ✅ Complete offline medication scheduling & exact native clock alarms.
 - ✅ Fullscreen lockscreen alarm UI (`AlarmActivity`) with non-destructive OPEN actions.
 - ✅ Senior-accessible UI with onboarding & real-time age interpreter.

@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@capacitor/local-notifications@9.0.1': 266216110c388ecdfa63ab9ff43dd13682434149df1c618e500790ef265ea5f7
+
 importers:
 
   .:
@@ -19,7 +22,7 @@ importers:
         version: 9.2.1
       '@capacitor/local-notifications':
         specifier: ^9.0.1
-        version: 9.0.1(@capacitor/core@9.2.1)
+        version: 9.0.1(patch_hash=266216110c388ecdfa63ab9ff43dd13682434149df1c618e500790ef265ea5f7)(@capacitor/core@9.2.1)
       '@ionic/react':
         specifier: ^9.1.1
         version: 9.1.1(@stencil/core@4.45.7)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -4150,7 +4153,7 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
-  '@capacitor/local-notifications@9.0.1(@capacitor/core@9.2.1)':
+  '@capacitor/local-notifications@9.0.1(patch_hash=266216110c388ecdfa63ab9ff43dd13682434149df1c618e500790ef265ea5f7)(@capacitor/core@9.2.1)':
     dependencies:
       '@capacitor/core': 9.2.1
 

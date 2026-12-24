@@ -1,3 +1,5 @@
 allowBuilds:
   '@firebase/util': set this to true or false
   protobufjs: set this to true or false
+patchedDependencies:
+  '@capacitor/local-notifications@9.0.1': patches/@capacitor__local-notifications@9.0.1.patch
