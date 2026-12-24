@@ -75,7 +75,7 @@ jobs:
 
     - name: Install web dependencies
       if: matrix.build-mode == 'manual'
-      run: pnpm install --frozen-lockfile
+      run: pnpm install --no-frozen-lockfile
 
     - name: Build web assets and sync Capacitor
       if: matrix.build-mode == 'manual'
